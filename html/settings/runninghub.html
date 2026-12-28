@@ -1,3 +1,4 @@
+<!-- 2026-12-29 sanjusss <8220722+sanjusss@users.noreply.github.com> 修改：添加 Anima 本地解码测试。 -->
 <div id="ch-tab-runninghub">
     <!-- 固定提示词 -->
     <div class="ch-prompts-section st-chatu8-settings-section st-chatu8-collapsible-section is-collapsed" data-section-id="fixed_prompts_runninghub">
@@ -315,6 +316,19 @@
                 <option value="default">default (24G 显存 · 0.2 积分/秒)</option>
                 <option value="plus">plus (48G 显存 · 0.4 积分/秒)</option>
             </select>
+        </div>
+    </div>
+
+    <div class="st-chatu8-settings-section">
+        <h3>Anima · LATENT 本地解码</h3>
+        <div class="st-chatu8-field-col">
+            <span class="st-chatu8-setting-hint">自动将单图 .latent 还原为 PNG。使用插件内置的 TAEW2.1 轻量解码器，细节可能与完整 VAE 略有差异。无需额外服务。</span>
+            <button type="button" id="runninghub_latent_preset" class="st-chatu8-btn">添加 Anima LATENT 预设</button>
+            <label for="runninghub_latent_file">选择 .latent 测试（不调用 RunningHub）</label>
+            <input type="file" id="runninghub_latent_file" accept=".latent" class="st-chatu8-text-input">
+            <span id="runninghub_latent_status" role="status" class="st-chatu8-setting-hint"></span>
+            <button type="button" id="runninghub_latent_clear" class="st-chatu8-btn" style="display: none">取消测试</button>
+            <img id="runninghub_latent_preview" alt="本地 LATENT 解码预览" hidden style="max-width: 100%; max-height: 45vh; object-fit: contain;">
         </div>
     </div>
 

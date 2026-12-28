@@ -1,7 +1,9 @@
 # SillyTavern 文生图 (st-chatu8)
 
 **作者:** 从前跟你一样
-**版本:** 1.0.0
+**版本:** 3.2.8 （sanjusss 分支）
+
+> 2026-12-29 由 sanjusss <8220722+sanjusss@users.noreply.github.com> 修改，新增 RunningHub Anima LATENT 端内解码与测试，安装和更新地址指向本分支。沿用 [Aladdin Free Public License v9](LICENSE)。
 
 这是一个为 [SillyTavern](https://github.com/SillyTavern/SillyTavern) 设计的第三方扩展，它将强大的文生图功能无缝集成到您的聊天体验中。通过简单的标记，您可以在对话中直接调用 Stable Diffusion、NovelAI 或 ComfyUI，将文字描述变为生动的图像。
 
@@ -30,10 +32,16 @@
 
 1.  在 SillyTavern 的扩展菜单中，从以下 URL 安装插件：
     ```
-    https://github.com/damoshen123/st-chatu8
+    https://github.com/sanjusss/st-chatu8
     ```
 2.  重启 SillyTavern。
 3.  在扩展菜单中启用 "st-chatu8"。
+
+## 在 TauriTavern 使用 Anima LATENT
+
+在 TauriTavern 的扩展管理中用上面的 Git 地址安装，重新加载后打开「文生图设置」→「RunningHub」→「Anima · LATENT 本地解码」。点击「添加 Anima LATENT 预设」，填入已保存的 SaveLatent 工作流 ID。可先选择一份本地 .latent 文件测试，无需 API Key。
+
+解码模型和 WebAssembly 运行库随插件提供，不需要启动其他服务。[工作流下载、配置与限制](latent/README.md)
 
 ## 📖 使用方法
 

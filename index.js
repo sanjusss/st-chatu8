@@ -1,6 +1,8 @@
 /**
  * ====================================================
  * st-chatu8 (智绘姬) - SillyTavern 文生图扩展
+ * 修改：sanjusss <8220722+sanjusss@users.noreply.github.com>，2026-12-29
+ * 支持 RunningHub Anima LATENT 本地解码，更新来源指向本 fork。
  * Copyright (C) 从前跟你一样 (github.com/damoshen123)
  *
  * 【授权声明】
@@ -16,6 +18,7 @@
  * 尊重原创，从你我做起。
  * ====================================================
  */
+import { bindLatentTest, checkLatentDecoder, chooseOutput, decodeLatent, isLatent, latentNodeIds } from "./runninghub-latent.js";
 import { saveSettingsDebounced as saveSettingsDebounced2 } from "../../../../script.js";
 import { extension_settings } from "../../../extensions.js";
 import { saveSettingsDebounced as saveSettingsDebounced3 } from "../../../../script.js";
@@ -18468,6 +18471,12 @@ var init_taskQueue = __esm({
         this.notify();
         console.log(`[TaskQueue] \u4EFB\u52A1\u5DF2\u6DFB\u52A0: ${id} - ${newTask.name}`);
         return id;
+      }
+      updateName(id, name) {
+        const task = this.tasks.get(id);
+        if (!task || task.status !== TaskStatus.RUNNING) return;
+        task.name = name;
+        this.notify();
       }
       /**
        * 更新任务状态
@@ -53980,6 +53989,9 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
   let isRetry = false;
   let maxedRetryCount = 0;
   try {
+    const latentIds = isVideoTask ? [] : latentNodeIds(promptObj);
+    // Check WebView support before requesting a paid SaveLatent job.
+    if (latentIds.length) checkLatentDecoder();
     while (true) {
       if (!taskQueue.isTaskInQueue(taskId) || abortSignal.aborted) {
         addLog("\u6B63\u5F0F\u8BF7\u6C42\u524D\u68C0\u6D4B\u5230\u4EFB\u52A1\u5DF2\u88AB\u53D6\u6D88\u3002");
@@ -54053,6 +54065,7 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
     }
     let attempts = 0;
     let outputUrl = null;
+    let outputItem;
     let rhTaskCostTime = null;
     let rhConsumeCoins = null;
     while (true) {
@@ -54077,7 +54090,9 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
       if (status === "SUCCESS") {
         addLog("[RunningHub v2] \u4EFB\u52A1\u6267\u884C\u6210\u529F\uFF0C\u6B63\u5728\u89E3\u6790\u8F93\u51FA\u7ED3\u679C...");
         if (statData.results && statData.results.length > 0) {
-          const mainItem = statData.results[0];
+          const mainItem = chooseOutput(statData.results, latentIds);
+          if (!mainItem?.url) throw new Error("RunningHub 没有返回文件下载地址");
+          outputItem = mainItem;
           outputUrl = mainItem.url;
           rhTaskCostTime = statData.taskCostTime != null ? String(statData.taskCostTime) : null;
           rhConsumeCoins = statData.consumeCoins != null ? String(statData.consumeCoins) : null;
@@ -54101,20 +54116,30 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
       }
     }
     addLog(`[RunningHub] \u6B63\u5728\u4E0B\u8F7D\u751F\u6210\u7684\u6587\u4EF6...`);
-    const fileRes = await fetch(outputUrl);
+    const fileRes = await fetch(outputUrl, { signal: abortSignal });
+    if (!fileRes.ok) throw new Error(`RunningHub 下载失败 (HTTP ${fileRes.status})`);
     const fileBlob = await fileRes.blob();
     const arrayBuffer = await fileBlob.arrayBuffer();
     let finalImageData = null;
     let isVideo = false;
     let mediaFormat = "image/png";
+    const latent = !isVideoTask && isLatent(outputItem, arrayBuffer);
     const isZip = outputUrl.toLowerCase().includes(".zip") || fileBlob.type.includes("zip") || fileBlob.type.includes("octet-stream");
-    if (isZip) {
+    if (!latent && isZip) {
       const extracted = await extractLargestMediaFromZip(arrayBuffer);
       finalImageData = extracted.dataUrl;
       isVideo = extracted.isVideo;
       mediaFormat = extracted.mimeType || (isVideo ? "video/mp4" : "image/png");
     } else {
       let processedBlob = fileBlob;
+      if (latent) {
+        keyLease.releaseKey();
+        keyLease = null;
+        taskQueue.updateName(taskId, "Anima · 等待本机解码");
+        processedBlob = await decodeLatent(arrayBuffer, abortSignal, (done, count) => {
+          taskQueue.updateName(taskId, `Anima · 本机解码 ${done}/${count}`);
+        });
+      }
       const isMp4 = outputUrl.match(/\.mp4($|\?)/i) || fileBlob.type.includes("mp4");
       if (isMp4) {
         try {
@@ -54137,6 +54162,7 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
     }
     if (String(settings3.convertToJpegStorage) === "true" && !isVideo) {
       finalImageData = await convertImageToJpeg(finalImageData);
+      if (latent && finalImageData.startsWith("data:image/jpeg")) mediaFormat = "image/jpeg";
     }
     const duration = ((Date.now() - startTime) / 1e3).toFixed(1);
     taskQueue.completeTask(taskId, true);
@@ -54160,7 +54186,7 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
       change: change_ || "",
       isVideo,
       format: mediaFormat,
-      originalUrl: outputUrl,
+      originalUrl: latent ? "" : outputUrl,
       genParams: _rh_gen_params,
       taskCostTime: rhTaskCostTime,
       consumeCoins: rhConsumeCoins
@@ -99730,7 +99756,7 @@ async function checkForUpdates() {
   const updateStatusElement = document.getElementById("ch-update-status");
   console.log("Checking for updates...");
   try {
-    const remoteManifestUrl = `https://raw.githubusercontent.com/damoshen123/st-chatu8/master/manifest.json?t=${(/* @__PURE__ */ new Date()).getTime()}`;
+    const remoteManifestUrl = `https://raw.githubusercontent.com/sanjusss/st-chatu8/main/manifest.json?t=${(/* @__PURE__ */ new Date()).getTime()}`;
     const response = await fetch(remoteManifestUrl, { cache: "no-cache" });
     if (!response.ok) {
       console.error("Failed to fetch remote manifest for update check.");
@@ -106567,6 +106593,27 @@ function initRunningHubUI(settingsModal) {
       }
     });
   }
+  bindLatentTest();
+  $("#runninghub_latent_preset").off("click.rh_latent").on("click.rh_latent", async () => {
+    const id = (await stylInput("输入已保存的 Anima 工作流 ID。需要 #6 负面、#7 正面、#8 采样、#9 尺寸、#11 SaveLatent。") || "").trim();
+    if (!id) return;
+    if (!/^\d+$/.test(id)) return toastr.error("请输入纯数字的 RunningHub 工作流 ID");
+    const name = `Anima LATENT ${id}`;
+    try {
+      if (!settings3.runninghub_workers[name]) {
+        const response = await fetch(new URL("./latent/anima-api.json", import.meta.url).href);
+        if (!response.ok) throw new Error("无法读取插件内置的 Anima 预设");
+        settings3.runninghub_workers[name] = JSON.stringify(await response.json(), null, 2);
+        settings3.runninghub_workflow_ids[name] = id;
+      }
+      settings3.runninghub_workerid = name;
+      refreshAllWorkerSelects();
+      saveSettingsDebounced57();
+      toastr.success(`文生图已选用 ${name}`);
+    } catch (error) {
+      toastr.error(error.message);
+    }
+  });
   refreshAllWorkerSelects();
   WORKFLOW_CATEGORIES.forEach((cat) => {
     const selectEl = document.getElementById(cat.selectId);
@@ -123045,7 +123092,7 @@ function setUpdateStatus(text, cls) {
     el.className = `st-chatu8-update-status ${cls || ""}`.trim();
   }
 }
-var REINSTALL_GIT_URL = "https://github.com/damoshen123/st-chatu8.git";
+var REINSTALL_GIT_URL = "https://github.com/sanjusss/st-chatu8.git";
 function showReinstallGuide(reason) {
   const existing = document.getElementById("st-chatu8-reinstall-guide");
   if (existing) existing.remove();
@@ -123302,7 +123349,7 @@ async function checkForUpdates2() {
   const updateNotesElement = document.getElementById("ch-update-notes");
   console.log("Checking for updates...", updateNotesElement);
   try {
-    const remoteManifestUrl = `https://raw.githubusercontent.com/damoshen123/st-chatu8/master/manifest.json?t=${(/* @__PURE__ */ new Date()).getTime()}`;
+    const remoteManifestUrl = `https://raw.githubusercontent.com/sanjusss/st-chatu8/main/manifest.json?t=${(/* @__PURE__ */ new Date()).getTime()}`;
     const response = await fetch(remoteManifestUrl, { cache: "no-cache" });
     if (!response.ok) {
       console.error("Failed to fetch remote manifest for update check.");
