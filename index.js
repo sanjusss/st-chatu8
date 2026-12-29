@@ -2,7 +2,7 @@
  * ====================================================
  * st-chatu8 (智绘姬) - SillyTavern 文生图扩展
  * 修改：sanjusss <8220722+sanjusss@users.noreply.github.com>，2026-12-29
- * 支持 RunningHub Anima LATENT 本地解码，更新来源指向本 fork。
+ * 支持 RunningHub Anima LATENT 本地解码和移动端省电模式，更新来源指向本 fork。
  * Copyright (C) 从前跟你一样 (github.com/damoshen123)
  *
  * 【授权声明】
@@ -18,7 +18,7 @@
  * 尊重原创，从你我做起。
  * ====================================================
  */
-import { bindLatentTest, checkLatentDecoder, chooseOutput, decodeLatent, isLatent, latentNodeIds } from "./runninghub-latent.js";
+import { bindLatentTest, checkLatentDecoder, chooseOutput, decodeLatent, isLatent, latentMode, latentNodeIds } from "./runninghub-latent.js";
 import { saveSettingsDebounced as saveSettingsDebounced2 } from "../../../../script.js";
 import { extension_settings } from "../../../extensions.js";
 import { saveSettingsDebounced as saveSettingsDebounced3 } from "../../../../script.js";
@@ -2508,6 +2508,7 @@ var init_config = __esm({
       runninghub_workflowId: "",
       runninghub_instance_type: "default",
       runninghub_retain_seconds: "",
+      runninghub_latent_mode: "auto",
       runninghub_model: "",
       runninghub_sampler_name: "euler",
       runninghub_vae: "",
@@ -15804,6 +15805,7 @@ var init_promptTrigger = __esm({
       "runninghub_apiKey",
       "runninghub_instance_type",
       "runninghub_retain_seconds",
+      "runninghub_latent_mode",
       "__proto__",
       "constructor",
       "prototype"
@@ -54124,6 +54126,7 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
     let isVideo = false;
     let mediaFormat = "image/png";
     const latent = !isVideoTask && isLatent(outputItem, arrayBuffer);
+    let decodeDuration;
     const isZip = outputUrl.toLowerCase().includes(".zip") || fileBlob.type.includes("zip") || fileBlob.type.includes("octet-stream");
     if (!latent && isZip) {
       const extracted = await extractLargestMediaFromZip(arrayBuffer);
@@ -54135,10 +54138,16 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
       if (latent) {
         keyLease.releaseKey();
         keyLease = null;
+        const mode = latentMode(settings3.runninghub_latent_mode, isIOS());
+        const jpeg = String(settings3.convertToJpegStorage) === "true";
+        const label = mode === "eco" ? "省电解码" : "本机解码";
+        const decodeStart = performance.now();
         taskQueue.updateName(taskId, "Anima · 等待本机解码");
         processedBlob = await decodeLatent(arrayBuffer, abortSignal, (done, count) => {
-          taskQueue.updateName(taskId, `Anima · 本机解码 ${done}/${count}`);
-        });
+          taskQueue.updateName(taskId, `Anima · ${label} ${done}/${count}`);
+        }, { mode, jpeg });
+        mediaFormat = processedBlob.type;
+        decodeDuration = ((performance.now() - decodeStart) / 1000).toFixed(1);
       }
       const isMp4 = outputUrl.match(/\.mp4($|\?)/i) || fileBlob.type.includes("mp4");
       if (isMp4) {
@@ -54160,14 +54169,14 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
         mediaFormat = "video/mp4";
       }
     }
-    if (String(settings3.convertToJpegStorage) === "true" && !isVideo) {
+    if (!latent && String(settings3.convertToJpegStorage) === "true" && !isVideo) {
       finalImageData = await convertImageToJpeg(finalImageData);
-      if (latent && finalImageData.startsWith("data:image/jpeg")) mediaFormat = "image/jpeg";
     }
     const duration = ((Date.now() - startTime) / 1e3).toFixed(1);
     taskQueue.completeTask(taskId, true);
     const rhDetailParts = [];
     if (rhTaskCostTime != null) rhDetailParts.push(`RH\u6D88\u8017\u65F6\u95F4: ${rhTaskCostTime}\u79D2`);
+    if (decodeDuration != null) rhDetailParts.push(`本机解码含排队 ${decodeDuration} 秒`);
     if (rhConsumeCoins != null) rhDetailParts.push(`\u6D88\u8017RH\u70B9\u6570: ${rhConsumeCoins}`);
     const rhDetailText = rhDetailParts.length > 0 ? ` (${rhDetailParts.join(", ")})` : "";
     if (!isPluginToastDisabled()) {
@@ -106593,7 +106602,7 @@ function initRunningHubUI(settingsModal) {
       }
     });
   }
-  bindLatentTest();
+  bindLatentTest(settings3, isIOS(), saveSettingsDebounced57);
   $("#runninghub_latent_preset").off("click.rh_latent").on("click.rh_latent", async () => {
     const id = (await stylInput("输入已保存的 Anima 工作流 ID。需要 #6 负面、#7 正面、#8 采样、#9 尺寸、#11 SaveLatent。") || "").trim();
     if (!id) return;

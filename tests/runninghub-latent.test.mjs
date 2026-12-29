@@ -1,15 +1,16 @@
 // sanjusss <8220722+sanjusss@users.noreply.github.com>, 2026-12-29
-// RunningHub LATENT regression tests. Aladdin Free Public License v9.
+// RunningHub LATENT and mobile decoding tests. Aladdin Free Public License v9.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { checkLatentDecoder, chooseOutput, isLatent, latentNodeIds, parseLatent } from "../runninghub-latent.js";
+import { bindLatentTest, checkLatentDecoder, chooseOutput, decodeLatent, isLatent, latentMode, latentNodeIds, parseLatent } from "../runninghub-latent.js";
 import { renderLatent } from "../latent/decoder.js";
 
 const asset = name => readFile(new URL("../latent/" + name, import.meta.url));
 
 function fixture(dtype = "F32", shape = [1, 16, 1, 4, 5]) {
-  const data = dtype === "F32" ? new Float32Array(320) : new Uint16Array(320);
+  const length = shape.reduce((product, dim) => product * dim, 1);
+  const data = dtype === "F32" ? new Float32Array(length) : new Uint16Array(length);
   data[0] = { F32: -1.5, F16: 0xbe00, BF16: 0xbfc0 }[dtype];
   const json = JSON.stringify({
     __metadata__: { prompt: "test", workflow: "{}" },
@@ -37,6 +38,32 @@ test("prefer SaveLatent over preview only in a LATENT workflow", async () => {
   assert.equal(isLatent({ outputType: "latent" }, new ArrayBuffer(0)), true);
   assert.equal(isLatent(result, fixture()), true);
   assert.equal(isLatent(preview, Uint8Array.of(80, 75, 3, 4).buffer), false);
+});
+
+test("auto prefers eco on iOS, and explicit choices always win", () => {
+  for (const choice of [undefined, "auto"]) {
+    assert.equal(latentMode(choice, true), "eco");
+    assert.equal(latentMode(choice, false), "quality");
+  }
+  assert.equal(latentMode("quality", true), "quality");
+  assert.equal(latentMode("eco", false), "eco");
+});
+
+test("opening settings shows the automatic choice and preserves explicit overrides", t => {
+  const mode = { options: [{}] };
+  globalThis.document = { getElementById: id => id === "runninghub_latent_mode" ? mode : null };
+  t.after(() => { delete globalThis.document; });
+  const settings = {};
+  const save = t.mock.fn();
+  bindLatentTest(settings, true, save);
+  assert.equal(mode.value, "auto");
+  assert.match(mode.options[0].textContent, /省电/);
+  mode.value = "quality";
+  mode.onchange();
+  assert.equal(settings.runninghub_latent_mode, "quality");
+  bindLatentTest(settings, true, save);
+  assert.equal(mode.value, "quality");
+  assert.equal(save.mock.callCount(), 1);
 });
 
 test("read image tensors only, in ComfyUI channel order", () => {
@@ -68,4 +95,50 @@ test("bundled WASM decoder produces 8x opaque RGB and crops the last tile", asyn
   assert.equal(pixels.length, width * height * 8 * 8 * 4);
   for (let i = 3; i < pixels.length; i += 4) assert.equal(pixels[i], 255);
   assert.ok(new Set(pixels).size > 50);
+});
+
+test("queued eco jobs stay local, respect the gap and run in a hidden WebView", { timeout: 15000 }, async t => {
+  const loads = [];
+  t.mock.method(globalThis, "fetch", async url => {
+    const name = url.split("/latent/").pop();
+    loads.push(name);
+    return new Response(await asset(name));
+  });
+  // Exercise the page fallback without a browser or a real user's latent.
+  globalThis.ImageData = class {
+    constructor(pixels, width, height) {
+      assert.equal(width, 320);
+      assert.equal(height, 64);
+      assert.equal(pixels.length, width * height * 4);
+      assert.equal(pixels.at(-1), 255);
+    }
+  };
+  globalThis.document = {
+    hidden: true,
+    visibilityState: "hidden",
+    createElement: () => ({
+      getContext: () => ({ putImageData() {} }),
+      toBlob: (callback, type) => callback(new Blob(["test"], { type }))
+    })
+  };
+  t.after(() => {
+    delete globalThis.document;
+    delete globalThis.ImageData;
+  });
+  const buffer = fixture("F32", [1, 16, 1, 8, 40]);
+  const steps = [];
+  const render = (signal, jpeg) => decodeLatent(buffer, signal, n => steps.push(n), { mode: "eco", jpeg });
+  const abort = new AbortController();
+  const first = render();
+  const cancelled = render(abort.signal);
+  const second = render(undefined, true);
+  abort.abort();
+  await assert.rejects(cancelled, { name: "AbortError" });
+  assert.equal((await first).type, "image/png");
+  const start = performance.now();
+  assert.equal((await second).type, "image/jpeg");
+  assert.ok(performance.now() - start >= 1900);
+  assert.deepEqual(steps, [1, 2, 1, 2]);
+  assert.equal(loads.filter(name => name === "anima-mobile.onnx").length, 2);
+  assert.ok(!loads.includes("taew2_1.onnx"));
 });

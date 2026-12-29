@@ -1,4 +1,4 @@
-<!-- 2026-12-29 sanjusss <8220722+sanjusss@users.noreply.github.com> 修改：添加 Anima 本地解码测试。 -->
+<!-- 2026-12-29 sanjusss <8220722+sanjusss@users.noreply.github.com> 修改：添加 Anima 本地解码测试及省电模式。 -->
 <div id="ch-tab-runninghub">
     <!-- 固定提示词 -->
     <div class="ch-prompts-section st-chatu8-settings-section st-chatu8-collapsible-section is-collapsed" data-section-id="fixed_prompts_runninghub">
@@ -322,7 +322,13 @@
     <div class="st-chatu8-settings-section">
         <h3>Anima · LATENT 本地解码</h3>
         <div class="st-chatu8-field-col">
-            <span class="st-chatu8-setting-hint">自动将单图 .latent 还原为 PNG。使用插件内置的 TAEW2.1 轻量解码器，细节可能与完整 VAE 略有差异。无需额外服务。</span>
+            <label for="runninghub_latent_mode">解码模式</label>
+            <select id="runninghub_latent_mode" class="st-chatu8-select">
+                <option value="auto">自动（iPhone 和 iPad 省电）</option>
+                <option value="eco">省电 · 适合连续生图</option>
+                <option value="quality">画质优先 · 原版 TAEW2.1</option>
+            </select>
+            <span class="st-chatu8-setting-hint">省电模式保留输出尺寸，细节可能较柔和。连续解码时会短暂间隔。切到后台可继续解码，实际进度取决于系统调度。</span>
             <button type="button" id="runninghub_latent_preset" class="st-chatu8-btn">添加 Anima LATENT 预设</button>
             <label for="runninghub_latent_file">选择 .latent 测试（不调用 RunningHub）</label>
             <input type="file" id="runninghub_latent_file" accept=".latent" class="st-chatu8-text-input">

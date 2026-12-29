@@ -1,5 +1,5 @@
 // sanjusss <8220722+sanjusss@users.noreply.github.com>, 2026-12-29
-// Tiled TAEW2.1 inference for one Anima image. Aladdin Free Public License v9.
+// Tiled Anima decoding and per-tile pacing. Aladdin Free Public License v9.
 import * as ort from "./vendor/ort.js";
 
 // WebViews do not generally provide cross-origin isolation or SharedArrayBuffer.
@@ -7,7 +7,6 @@ ort.env.wasm.numThreads = 1;
 ort.env.wasm.proxy = false;
 
 const tile = 32;
-const halo = 8;
 const scale = 8;
 
 function runTile(session, { samples, width, height }, left, top, right, bottom) {
@@ -25,6 +24,7 @@ function runTile(session, { samples, width, height }, left, top, right, bottom) 
 
 export async function renderLatent(data, progress, signal) {
   const { width, height } = data;
+  const halo = data.eco ? 5 : 8;
   ort.env.wasm.wasmBinary = data.wasm;
   const session = await ort.InferenceSession.create(data.model, {
     executionProviders: ["wasm"], enableMemPattern: false
@@ -36,6 +36,7 @@ export async function renderLatent(data, progress, signal) {
     for (let y = 0; y < height; y += tile) {
       for (let x = 0; x < width; x += tile) {
         if (signal?.aborted) throw signal.reason;
+        const start = performance.now();
         const left = Math.max(0, x - halo), top = Math.max(0, y - halo);
         const right = Math.min(width, x + tile + halo), bottom = Math.min(height, y + tile + halo);
         const { rgb } = await runTile(session, data, left, top, right, bottom);
@@ -54,7 +55,11 @@ export async function renderLatent(data, progress, signal) {
         }
         rgb.dispose();
         progress(++done, count);
-        if (typeof document !== "undefined") await new Promise(resolve => setTimeout(resolve, 0));
+        // Pace the worker itself so the next tile never needs a foreground UI callback.
+        if (done < count && (data.eco || typeof document !== "undefined")) {
+          const rest = data.eco ? Math.min(1000, performance.now() - start) : 0;
+          await new Promise(resolve => setTimeout(resolve, rest));
+        }
       }
     }
     return pixels;

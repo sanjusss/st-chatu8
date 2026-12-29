@@ -1,7 +1,14 @@
 // sanjusss <8220722+sanjusss@users.noreply.github.com>, 2026-12-29
-// RunningHub Anima LATENT output, decoded inside the WebView. Aladdin Free Public License v9.
+// RunningHub Anima LATENT output, including a paced mobile decoder. Aladdin Free Public License v9.
 
 const maxSize = 16 * 1024 * 1024;
+const burstGap = 2000;
+let nextStart = 0;
+
+export function latentMode(choice, ios) {
+  if (choice === "eco" || choice === "quality") return choice;
+  return ios ? "eco" : "quality";
+}
 
 export function latentNodeIds(workflow) {
   return Object.keys(workflow).filter(id => workflow[id]?.class_type === "SaveLatent" && !workflow[id].mode);
@@ -139,24 +146,32 @@ async function render(data, progress, signal) {
   return onPage();
 }
 
-async function decode(buffer, signal, progress) {
+async function decode(buffer, signal, progress, { mode, jpeg }) {
   if (signal?.aborted) throw signal.reason;
   checkLatentDecoder();
   const data = parseLatent(buffer);
+  data.eco = mode === "eco";
+  // Give the device a short break before another eco job, even in the background.
+  const gap = nextStart - performance.now();
+  if (data.eco && gap > 0) await new Promise(resolve => setTimeout(resolve, gap));
+  if (signal?.aborted) throw signal.reason;
   [data.wasm, data.model] = await Promise.all([
-    asset("vendor/ort-wasm-simd-threaded.wasm", signal), asset("taew2_1.onnx", signal)
+    asset("vendor/ort-wasm-simd-threaded.wasm", signal),
+    asset(data.eco ? "anima-mobile.onnx" : "taew2_1.onnx", signal)
   ]);
   if (signal?.aborted) throw signal.reason;
   const pixels = await render(data, progress, signal);
+  nextStart = performance.now() + burstGap;
   if (signal?.aborted) throw signal.reason;
   const canvas = document.createElement("canvas");
   canvas.width = data.width * 8;
   canvas.height = data.height * 8;
   try {
     canvas.getContext("2d").putImageData(new ImageData(pixels, canvas.width, canvas.height), 0, 0);
-    const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-    if (!png) throw new Error("无法导出 PNG");
-    return png;
+    // Encode directly from pixels, avoiding a PNG encode/decode round trip for JPEG storage.
+    const image = await new Promise(resolve => canvas.toBlob(resolve, jpeg ? "image/jpeg" : "image/png", 0.98));
+    if (!image) throw new Error("无法导出解码图片");
+    return image;
   } finally {
     canvas.width = canvas.height = 0;
   }
@@ -164,9 +179,9 @@ async function decode(buffer, signal, progress) {
 
 // Serialize inference so concurrent RunningHub jobs share the same memory budget.
 let queue = Promise.resolve();
-export function decodeLatent(buffer, signal, progress = () => {}) {
+export function decodeLatent(buffer, signal, progress = () => {}, options = {}) {
   if (signal?.aborted) return Promise.reject(signal.reason);
-  const result = queue.then(() => decode(buffer, signal, progress));
+  const result = queue.then(() => decode(buffer, signal, progress, options));
   queue = result.then(() => {}, () => {});
   if (!signal) return result;
   // A queued task can be cancelled while the previous file is still rendering.
@@ -177,7 +192,16 @@ export function decodeLatent(buffer, signal, progress = () => {}) {
   });
 }
 
-export function bindLatentTest() {
+export function bindLatentTest(settings, ios, saveSettings) {
+  const mode = document.getElementById("runninghub_latent_mode");
+  if (mode) {
+    mode.value = settings.runninghub_latent_mode || "auto";
+    mode.options[0].textContent = ios ? "自动（本机省电）" : "自动（本机画质优先）";
+    mode.onchange = () => {
+      settings.runninghub_latent_mode = mode.value;
+      saveSettings();
+    };
+  }
   const input = document.getElementById("runninghub_latent_file");
   const status = document.getElementById("runninghub_latent_status");
   const preview = document.getElementById("runninghub_latent_preview");
@@ -194,6 +218,8 @@ export function bindLatentTest() {
   input.onchange = async () => {
     const file = input.files[0];
     if (!file) return;
+    const selected = latentMode(settings.runninghub_latent_mode, ios);
+    const start = performance.now();
     input.disabled = true;
     controller = new AbortController();
     const { signal } = controller;
@@ -201,12 +227,12 @@ export function bindLatentTest() {
     clear.textContent = "取消测试";
     preview.hidden = true;
     preview.removeAttribute("src");
-    status.textContent = "正在加载本地解码器…";
+    status.textContent = selected === "eco" ? "省电模式 · 等待解码…" : "正在加载本地解码器…";
     try {
       if (file.size > maxSize) throw new Error("文件超过 16 MiB");
       const png = await decodeLatent(await file.arrayBuffer(), signal, (done, count) => {
         status.textContent = `正在解码… ${done} / ${count}`;
-      });
+      }, { mode: selected });
       const url = URL.createObjectURL(png);
       try {
         preview.src = url;
@@ -214,7 +240,8 @@ export function bindLatentTest() {
         if (signal.aborted) return;
         preview.hidden = false;
         clear.textContent = "清除预览";
-        status.textContent = `解码成功 · ${preview.naturalWidth} × ${preview.naturalHeight}`;
+        const elapsed = ((performance.now() - start) / 1000).toFixed(1);
+        status.textContent = `解码成功 · ${preview.naturalWidth} × ${preview.naturalHeight} · ${elapsed} 秒`;
       } finally {
         URL.revokeObjectURL(url);
       }

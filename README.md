@@ -1,9 +1,9 @@
 # SillyTavern 文生图 (st-chatu8)
 
 **作者:** 从前跟你一样
-**版本:** 3.2.8 （sanjusss 分支）
+**版本:** 3.2.9 （sanjusss 分支）
 
-> 2026-12-29 由 sanjusss <8220722+sanjusss@users.noreply.github.com> 修改，新增 RunningHub Anima LATENT 端内解码与测试，安装和更新地址指向本分支。沿用 [Aladdin Free Public License v9](LICENSE)。
+> 2026-12-29 由 sanjusss <8220722+sanjusss@users.noreply.github.com> 修改，新增 RunningHub Anima LATENT 端内解码、文件测试和移动端省电模式，安装和更新地址指向本分支。沿用 [Aladdin Free Public License v9](LICENSE)。
 
 这是一个为 [SillyTavern](https://github.com/SillyTavern/SillyTavern) 设计的第三方扩展，它将强大的文生图功能无缝集成到您的聊天体验中。通过简单的标记，您可以在对话中直接调用 Stable Diffusion、NovelAI 或 ComfyUI，将文字描述变为生动的图像。
 
@@ -41,7 +41,7 @@
 
 在 TauriTavern 的扩展管理中用上面的 Git 地址安装，重新加载后打开「文生图设置」→「RunningHub」→「Anima · LATENT 本地解码」。点击「添加 Anima LATENT 预设」，填入已保存的 SaveLatent 工作流 ID。可先选择一份本地 .latent 文件测试，无需 API Key。
 
-解码模型和 WebAssembly 运行库随插件提供，不需要启动其他服务。[工作流下载、配置与限制](latent/README.md)
+「自动」在 iPhone 和 iPad 上使用省电模式，其余设备使用画质优先。两种模式均允许后台解码，iOS 挂起应用时进度会暂停。解码模型和 WebAssembly 运行库随插件提供，无需启动其他服务。[工作流下载、配置与限制](latent/README.md)
 
 ## 📖 使用方法
 
