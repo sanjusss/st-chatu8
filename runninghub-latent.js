@@ -1,9 +1,66 @@
 // sanjusss <8220722+sanjusss@users.noreply.github.com>, 2026-12-29
-// RunningHub Anima LATENT output, including a paced mobile decoder. Aladdin Free Public License v9.
+// RunningHub Anima LATENT output, mobile decoding and redraw checks. Aladdin Free Public License v9.
 
 const maxSize = 16 * 1024 * 1024;
 const burstGap = 2000;
 let nextStart = 0;
+let lastSeed;
+let lastInput;
+
+// Keep auto seeds within the range of signed 32-bit workflow inputs. Some
+// extensions replace Math.random, so prefer the WebView's own random source.
+export function nextLatentSeed() {
+  const source = globalThis.crypto;
+  const value = source?.getRandomValues
+    ? source.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff
+    : Math.floor(Math.random() * 0x80000000);
+  lastSeed = value === lastSeed ? (value + 1) % 0x80000000 : value;
+  return lastSeed;
+}
+
+// A raw API export may contain the canvas example's literal seed, which a
+// template diff otherwise omits. Never replace links to upstream seed nodes.
+export function bindLatentSeed(workflow, ids, overrides, seed) {
+  if (ids.length !== 1) return;
+  const link = workflow[ids[0]]?.inputs?.samples;
+  if (!Array.isArray(link)) return;
+  const nodeId = String(link[0]);
+  const sampler = workflow[nodeId];
+  const value = sampler?.inputs?.seed;
+  if (sampler?.class_type !== "KSampler" || Array.isArray(value) || !/^(?:-1|\d+)$/.test(String(value))) return;
+  const entry = overrides.find(item => item.nodeId === nodeId && item.fieldName === "seed");
+  if (entry) return entry;
+  const override = { nodeId, fieldName: "seed", fieldValue: seed };
+  overrides.push(override);
+  return override;
+}
+
+// Only the API prompt can describe this run. The UI workflow may still carry
+// an example seed. Do not retain prompt text or pass it to the decoder worker.
+function recordedSeed(prompt, nodeId) {
+  if (!nodeId || typeof prompt !== "string") return;
+  try {
+    const sampler = JSON.parse(prompt)?.[nodeId];
+    const value = sampler?.inputs?.seed;
+    if (sampler?.class_type !== "KSampler") return;
+    if (Number.isSafeInteger(value) && value >= 0) return String(value);
+    if (typeof value === "string" && /^\d{1,20}$/.test(value)) return value;
+  } catch {
+    // The optional prompt may be omitted, redacted, or in another format.
+  }
+}
+
+async function inputFingerprint({ width, height, samples }) {
+  // Compare tensor bytes only. Timestamps and prompts can change between jobs.
+  try {
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", samples);
+    const hex = Array.from(new Uint8Array(digest, 0, 8), n => n.toString(16).padStart(2, "0")).join("");
+    return `${width}x${height}-${hex}`;
+  } catch {
+    // Diagnostics are optional on WebViews without Web Crypto.
+    return null;
+  }
+}
 
 export function latentMode(choice, ios) {
   if (choice === "eco" || choice === "quality") return choice;
@@ -33,7 +90,7 @@ function readHeader(buffer) {
   if (view.getUint32(4, true) || size > 2 * 1024 * 1024 || size + 8 > buffer.byteLength || view.getUint8(8) !== 123) return;
   try {
     const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, size)));
-    if (header?.latent_tensor) return { tensor: header.latent_tensor, offset: 8 + size };
+    if (header?.latent_tensor) return { tensor: header.latent_tensor, offset: 8 + size, prompt: header.__metadata__?.prompt };
   } catch {
     return;
   }
@@ -43,7 +100,7 @@ export function isLatent(item, buffer) {
   return declaresLatent(item) || Boolean(readHeader(buffer));
 }
 
-export function parseLatent(buffer) {
+export function parseLatent(buffer, seedNodeId) {
   const header = readHeader(buffer);
   if (!header || buffer.byteLength > maxSize) throw new Error("需要有效的 ComfyUI .latent 文件（最大 16 MiB）");
   const { shape, dtype, data_offsets: range } = header.tensor;
@@ -81,7 +138,7 @@ export function parseLatent(buffer) {
     }
     if (!Number.isFinite(samples[i])) throw new Error("LATENT 中含非有限数值");
   }
-  return { width, height, samples };
+  return { width, height, samples, seed: recordedSeed(header.prompt, seedNodeId) };
 }
 
 export function checkLatentDecoder() {
@@ -146,10 +203,10 @@ async function render(data, progress, signal) {
   return onPage();
 }
 
-async function decode(buffer, signal, progress, { mode, jpeg }) {
+async function decode(buffer, signal, progress, { mode, jpeg, seedNodeId, onInput }) {
   if (signal?.aborted) throw signal.reason;
   checkLatentDecoder();
-  const data = parseLatent(buffer);
+  const data = parseLatent(buffer, seedNodeId);
   data.eco = mode === "eco";
   // Give the device a short break before another eco job, even in the background.
   const gap = nextStart - performance.now();
@@ -159,6 +216,8 @@ async function decode(buffer, signal, progress, { mode, jpeg }) {
     asset("vendor/ort-wasm-simd-threaded.wasm", signal),
     asset(data.eco ? "anima-mobile.onnx" : "taew2_1.onnx", signal)
   ]);
+  // The worker takes ownership of the buffer, so hash it before rendering.
+  const fingerprint = onInput && await inputFingerprint(data);
   if (signal?.aborted) throw signal.reason;
   const pixels = await render(data, progress, signal);
   nextStart = performance.now() + burstGap;
@@ -171,6 +230,10 @@ async function decode(buffer, signal, progress, { mode, jpeg }) {
     // Encode directly from pixels, avoiding a PNG encode/decode round trip for JPEG storage.
     const image = await new Promise(resolve => canvas.toBlob(resolve, jpeg ? "image/jpeg" : "image/png", 0.98));
     if (!image) throw new Error("无法导出解码图片");
+    if (onInput && !signal?.aborted) {
+      onInput(fingerprint, !!fingerprint && fingerprint === lastInput, data.seed);
+      lastInput = fingerprint;
+    }
     return image;
   } finally {
     canvas.width = canvas.height = 0;

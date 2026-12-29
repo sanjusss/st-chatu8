@@ -2,7 +2,7 @@
  * ====================================================
  * st-chatu8 (智绘姬) - SillyTavern 文生图扩展
  * 修改：sanjusss <8220722+sanjusss@users.noreply.github.com>，2026-12-29
- * 支持 RunningHub Anima LATENT 本地解码和移动端省电模式，更新来源指向本 fork。
+ * 支持 RunningHub Anima LATENT 本地解码和移动端省电模式，修复手动重画与页面恢复，更新来源指向本 fork。
  * Copyright (C) 从前跟你一样 (github.com/damoshen123)
  *
  * 【授权声明】
@@ -18,7 +18,7 @@
  * 尊重原创，从你我做起。
  * ====================================================
  */
-import { bindLatentTest, checkLatentDecoder, chooseOutput, decodeLatent, isLatent, latentMode, latentNodeIds } from "./runninghub-latent.js";
+import { bindLatentSeed, bindLatentTest, checkLatentDecoder, chooseOutput, decodeLatent, isLatent, latentMode, latentNodeIds, nextLatentSeed } from "./runninghub-latent.js";
 import { saveSettingsDebounced as saveSettingsDebounced2 } from "../../../../script.js";
 import { extension_settings } from "../../../extensions.js";
 import { saveSettingsDebounced as saveSettingsDebounced3 } from "../../../../script.js";
@@ -53624,9 +53624,15 @@ async function extractLargestMediaFromZip(arrayBuffer) {
 }
 function buildRunningHubWorkflow(rawJson, promptText, negativeText, genSettings) {
   let jsonStr = rawJson;
+  let rawTplObj = {};
+  try {
+    rawTplObj = JSON.parse(rawJson);
+  } catch (e) {
+  }
   let seed = parseInt(genSettings.seed);
-  if (isNaN(seed) || seed === -1) {
-    seed = Math.floor(Math.random() * 9007199254740991);
+  const fixedSeed = !isNaN(seed) && seed !== -1;
+  if (!fixedSeed) {
+    seed = latentNodeIds(rawTplObj).length ? nextLatentSeed() : Math.floor(Math.random() * 9007199254740991);
   }
   const width = genSettings.width || 1024;
   const height = genSettings.height || 1024;
@@ -53694,11 +53700,6 @@ function buildRunningHubWorkflow(rawJson, promptText, negativeText, genSettings)
     console.error("[RunningHub] JSON \u89E3\u6790\u5931\u8D25:", jsonStr);
     throw new Error("\u5DE5\u4F5C\u6D41 JSON \u6784\u5EFA\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u63D0\u793A\u8BCD\u6216\u6A21\u677F\u683C\u5F0F\u3002");
   }
-  let rawTplObj = {};
-  try {
-    rawTplObj = JSON.parse(rawJson);
-  } catch (e) {
-  }
   for (let i = 1; i <= 9; i++) {
     const choice = genSettings[`img_ctrl_${i}`] || "bypass";
     let nodeMode = 0;
@@ -53727,7 +53728,7 @@ function buildRunningHubWorkflow(rawJson, promptText, negativeText, genSettings)
       }
     }
   }
-  return { promptObj, seedUsed: seed };
+  return { promptObj, seedUsed: seed, fixedSeed };
 }
 function extractNodeInfoListFromWorkflow(rawJson, promptObj) {
   const nodeInfoList = [];
@@ -53961,7 +53962,7 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
     aud_ctrl_2: _rh_settings.runninghub_aud_ctrl_2,
     aud_ctrl_3: _rh_settings.runninghub_aud_ctrl_3
   };
-  const { promptObj, seedUsed } = buildRunningHubWorkflow(rawJson, prompt2, negative_prompt, genSettings);
+  const { promptObj, seedUsed, fixedSeed } = buildRunningHubWorkflow(rawJson, prompt2, negative_prompt, genSettings);
   const _rh_gen_params = buildGenParams("RunningHub", {
     model: effectiveWorkflowId,
     yushe: _rh_yushe_id,
@@ -53994,6 +53995,11 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
     const latentIds = isVideoTask ? [] : latentNodeIds(promptObj);
     // Check WebView support before requesting a paid SaveLatent job.
     if (latentIds.length) checkLatentDecoder();
+    const nodeInfoList = extractNodeInfoListFromWorkflow(rawJson, promptObj);
+    const seedEntry = bindLatentSeed(promptObj, latentIds, nodeInfoList, seedUsed);
+    const overriddenSeed = _rh_override_res.overriddenKeys?.has("runninghub_seed");
+    const seedLabel = seedEntry ? `${overriddenSeed ? "预设或触发器覆盖 · " : ""}${fixedSeed ? "固定" : "随机"}种子 ${seedEntry.fieldValue}` : "";
+    if (seedEntry) addLog(`[RunningHub] 提交 #${seedEntry.nodeId}.seed · ${seedLabel}`);
     while (true) {
       if (!taskQueue.isTaskInQueue(taskId) || abortSignal.aborted) {
         addLog("\u6B63\u5F0F\u8BF7\u6C42\u524D\u68C0\u6D4B\u5230\u4EFB\u52A1\u5DF2\u88AB\u53D6\u6D88\u3002");
@@ -54008,7 +54014,6 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
       });
       apiKey = keyLease.apiKey;
       taskQueue.updateStatus(taskId, "running");
-      const nodeInfoList = extractNodeInfoListFromWorkflow(rawJson, promptObj);
       addLog(`[RunningHub v2] \u63D0\u53D6\u5230 ${nodeInfoList.length} \u4E2A\u8986\u76D6\u53C2\u6570: ${nodeInfoList.map((n) => `${n.nodeId}.${n.fieldName}`).join(", ")}`);
       addLog(`[RunningHub v2] \u6B63\u5728\u53D1\u8D77\u4EFB\u52A1\u8BF7\u6C42 (Workflow ID: ${effectiveWorkflowId})...`);
       const payload = {
@@ -54118,7 +54123,7 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
       }
     }
     addLog(`[RunningHub] \u6B63\u5728\u4E0B\u8F7D\u751F\u6210\u7684\u6587\u4EF6...`);
-    const fileRes = await fetch(outputUrl, { signal: abortSignal });
+    const fileRes = await fetch(outputUrl, { signal: abortSignal, cache: "no-store" });
     if (!fileRes.ok) throw new Error(`RunningHub 下载失败 (HTTP ${fileRes.status})`);
     const fileBlob = await fileRes.blob();
     const arrayBuffer = await fileBlob.arrayBuffer();
@@ -54127,6 +54132,8 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
     let mediaFormat = "image/png";
     const latent = !isVideoTask && isLatent(outputItem, arrayBuffer);
     let decodeDuration;
+    let repeatedInput = false;
+    let fileSeed;
     const isZip = outputUrl.toLowerCase().includes(".zip") || fileBlob.type.includes("zip") || fileBlob.type.includes("octet-stream");
     if (!latent && isZip) {
       const extracted = await extractLargestMediaFromZip(arrayBuffer);
@@ -54145,7 +54152,15 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
         taskQueue.updateName(taskId, "Anima · 等待本机解码");
         processedBlob = await decodeLatent(arrayBuffer, abortSignal, (done, count) => {
           taskQueue.updateName(taskId, `Anima · ${label} ${done}/${count}`);
-        }, { mode, jpeg });
+        }, {
+          mode, jpeg, seedNodeId: seedEntry?.nodeId,
+          onInput(fingerprint, repeated, seed) {
+            repeatedInput = repeated;
+            fileSeed = seed;
+            const seedInfo = seedEntry ? ` · 文件种子 ${seed ?? "未记录"}` : "";
+            addLog(`[RunningHub] 任务 ${runTaskId}${seedInfo} · LATENT 指纹 ${fingerprint ?? "不可用"}`);
+          }
+        });
         mediaFormat = processedBlob.type;
         decodeDuration = ((performance.now() - decodeStart) / 1000).toFixed(1);
       }
@@ -54175,11 +54190,23 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
     const duration = ((Date.now() - startTime) / 1e3).toFixed(1);
     taskQueue.completeTask(taskId, true);
     const rhDetailParts = [];
+    if (latent && seedLabel) rhDetailParts.push(seedLabel);
     if (rhTaskCostTime != null) rhDetailParts.push(`RH\u6D88\u8017\u65F6\u95F4: ${rhTaskCostTime}\u79D2`);
     if (decodeDuration != null) rhDetailParts.push(`本机解码含排队 ${decodeDuration} 秒`);
     if (rhConsumeCoins != null) rhDetailParts.push(`\u6D88\u8017RH\u70B9\u6570: ${rhConsumeCoins}`);
     const rhDetailText = rhDetailParts.length > 0 ? ` (${rhDetailParts.join(", ")})` : "";
-    if (!isPluginToastDisabled()) {
+    const seedMismatch = seedEntry && fileSeed != null && fileSeed !== String(seedEntry.fieldValue);
+    if (seedMismatch || repeatedInput) {
+      let hint = "请检查工作流的种子和提示词绑定";
+      if (seedMismatch) {
+        hint = `提交种子 ${seedEntry.fieldValue}，文件记录 ${fileSeed}，请核对 #${seedEntry.nodeId} 采样器`;
+      } else if (fixedSeed && seedLabel) {
+        hint = `${seedLabel}，如需换图请将${overriddenSeed ? "预设或触发器中的" : ""}种子设为 -1`;
+      }
+      const message = `${repeatedInput ? "本次下载的 LATENT 与上一次相同。" : ""}${hint}。`;
+      addLog(`[RunningHub] ${message}`);
+      if (!isPluginToastDisabled()) toastr.warning(message);
+    } else if (!isPluginToastDisabled()) {
       toastr.success(`\u2705 ${taskTypeName}\u5B8C\u6210\uFF0C\u8017\u65F6 ${duration} \u79D2${rhDetailText}`);
     }
     addLog(`[RunningHub] ${taskTypeName}\u5B8C\u6210\uFF0C\u8017\u65F6 ${duration} \u79D2${rhDetailText}`);
@@ -56754,7 +56781,9 @@ function trackImageResponseHandler(requestId, handler) {
     _chatu8RespDedupBound = true;
     try {
       if (typeof window !== "undefined") {
-        window.addEventListener("pagehide", () => {
+        window.addEventListener("pagehide", (event) => {
+          // A cached page resumes with the same DOM and in-flight requests.
+          if (event.persisted) return;
           _chatu8PendingImageRespHandlers.forEach((h) => {
             try {
               eventSource27.removeListener(EventType.GENERATE_IMAGE_RESPONSE, h);
@@ -56762,7 +56791,7 @@ function trackImageResponseHandler(requestId, handler) {
             }
           });
           _chatu8PendingImageRespHandlers.clear();
-        }, { once: true });
+        });
       }
     } catch (_) {
     }
@@ -57642,8 +57671,8 @@ var init_generation = __esm({
     _chatu8PendingImageRespHandlers = /* @__PURE__ */ new Map();
     _chatu8RespDedupBound = false;
     _chatu8RespDedupEnabledCache = null;
-    triggerGeneration = (button, isMountExisting = false) => {
-      if (!isMountExisting && button.hasAttribute("data-loading")) {
+    triggerGeneration = (button, source = "manual") => {
+      if (source !== "mount" && button.hasAttribute("data-loading")) {
         addLog(`\u6309\u94AE\u5DF2\u5728\u52A0\u8F7D\u4E2D\uFF0C\u8DF3\u8FC7\u91CD\u590D\u70B9\u51FB: ${button.dataset.link?.substring(0, 50)}`);
         return;
       }
@@ -57922,20 +57951,24 @@ var init_generation = __esm({
           addLog(`\u53D1\u51FA${isVideoMode ? "\u89C6\u9891" : "\u56FE\u50CF"}\u751F\u6210\u8BF7\u6C42 (ID: ${requestData.id})`);
         }
       };
-      const docs = [document, ...Array.from(document.querySelectorAll("iframe")).map((f) => f.contentDocument).filter(Boolean)];
-      let imageExistsInDom = false;
-      for (const doc of docs) {
-        const span = doc.querySelector(`span[data-request-id="${requestId}"]`);
-        if (span && span.querySelector("img, video, .st-chatu8-video-fallback")) {
-          console.log("Media already exists in DOM. Triggering regeneration.");
-          imageExistsInDom = true;
-          break;
-        }
+      // Repeated prompts share a request ID. The first matching span can be empty
+      // even when the user is double-clicking an image under another message.
+      const runningHubImage = !isVideoMode && extension_settings56[extensionName]?.mode === "runninghub";
+      if (runningHubImage && source !== "auto") {
+        if (source === "manual" || isGenerating(link)) startGenerationProcess();
+        return;
       }
+      const docs = [document, ...Array.from(document.querySelectorAll("iframe")).map((f) => f.contentDocument).filter(Boolean)];
+      const imageExistsInDom = !runningHubImage && docs.some((doc) => {
+        const span = doc.querySelector(`span[data-request-id="${requestId}"]`);
+        return span?.querySelector("img, video, .st-chatu8-video-fallback");
+      });
       if (imageExistsInDom) {
         startGenerationProcess();
       } else {
         getItemImg(link).then(([imageUrl, dbChange, , isVideo, dbOriginalUrl, dbVideo, dbActiveMode]) => {
+          // An automatic cache read must not resolve a later manual redraw.
+          if (runningHubImage && (isGenerating(link) || button.hasAttribute("data-loading"))) return;
           if (imageUrl) {
             addLog(`Image for "${link}" already exists in DB. Skipping generation.`);
             for (const doc of docs) {
@@ -58330,7 +58363,7 @@ async function createButtonAtPosition(insertPosition, tag, nodeInfos, doc, rootE
     }
   } else if (isGenerating(link)) {
     console.log("[iframe] \u56FE\u50CF\u6B63\u5728\u751F\u6210\u4E2D\uFF0C\u6302\u8F7D\u76D1\u542C\u72B6\u6001:", button);
-    triggerGeneration(button, true);
+    triggerGeneration(button, "mount");
   } else if (shouldAutoClickBatch) {
   }
 }
@@ -58408,7 +58441,7 @@ async function tryMountImageFromDB(button, span, settings3, imageAlt = "Generate
       }
       return true;
     } else if (isGenerating(link)) {
-      triggerGeneration(button, true);
+      triggerGeneration(button, "mount");
     }
   } catch (e) {
     console.warn("[iframe] tryMountImageFromDB \u5C1D\u8BD5\u52A0\u8F7D\u56FE\u7247\u51FA\u9519:", link?.substring(0, 40), e);
@@ -58476,7 +58509,7 @@ async function findAndReplaceInElement(rootElement, imageAlt = "Generated Image"
               handledAutoClickRequestIds.add(reqId);
             }
             btn.dataset.autoClickHandled = "true";
-            triggerGeneration(btn);
+            triggerGeneration(btn, "auto");
             if (i < eligibleButtons.length - 1) {
               const clickInterval = Math.max(100, Math.min(500, parseInt(extension_settings57[extensionName]?.imageGenInterval, 10) || 300));
               await sleep(clickInterval);
@@ -58766,7 +58799,7 @@ async function findAndReplaceInElement(rootElement, imageAlt = "Generated Image"
         }
       } else if (isGenerating(link)) {
         console.log("[iframe] \u56FE\u50CF\u6B63\u5728\u751F\u6210\u4E2D\uFF0C\u6302\u8F7D\u76D1\u542C\u72B6\u6001:", button);
-        triggerGeneration(button, true);
+        triggerGeneration(button, "mount");
       } else if (shouldAutoClickBatch) {
         buttonsToAutoClick.unshift(button);
       }
@@ -58795,7 +58828,7 @@ async function findAndReplaceInElement(rootElement, imageAlt = "Generated Image"
           }
           console.log(`[iframe] \u81EA\u52A8\u70B9\u51FB\u89E6\u53D1\u751F\u6210 #${i + 1} (\u6B63\u5E8F):`, btn);
           btn.dataset.autoClickHandled = "true";
-          triggerGeneration(btn);
+          triggerGeneration(btn, "auto");
           if (i < buttonsInOrder.length - 1) {
             const clickInterval = Math.max(100, Math.min(500, parseInt(extension_settings57[extensionName]?.imageGenInterval, 10) || 300));
             await sleep(clickInterval);
