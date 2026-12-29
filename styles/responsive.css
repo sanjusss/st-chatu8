@@ -1,3 +1,4 @@
+/* sanjusss <8220722+sanjusss@users.noreply.github.com> 2026-12-29 · 移除废弃的侧栏和滚动按钮样式，AFPL v9 */
 /* Responsive Design */
 @media (max-width: 768px) {
     #st-chatu8-settings .st-chatu8-modal-content {
@@ -8,49 +9,6 @@
 
     #st-chatu8-settings .st-chatu8-settings-layout {
         flex-direction: column;
-    }
-
-    #st-chatu8-settings .st-chatu8-sidebar {
-        width: 100%;
-        height: auto;
-        flex-shrink: 0;
-        border-right: none;
-        border-bottom: 1px solid var(--st-chatu8-border-color);
-        padding: 8px;
-        box-sizing: border-box;
-    }
-
-    #st-chatu8-settings .st-chatu8-sidebar-header {
-        margin-bottom: 8px;
-    }
-
-    #st-chatu8-settings .st-chatu8-sidebar-header-buttons {
-        grid-template-columns: repeat(auto-fit, minmax(35px, 1fr));
-        gap: 4px;
-    }
-
-    #st-chatu8-settings .st-chatu8-nav {
-        flex-direction: row;
-        overflow-x: auto;
-        overflow-y: hidden;
-        white-space: nowrap;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: none; /* For Firefox */
-        padding-bottom: 8px;
-    }
-
-    #st-chatu8-settings .st-chatu8-nav::-webkit-scrollbar {
-        display: none; /* For Chrome, Safari, Opera */
-    }
-
-    #st-chatu8-settings .st-chatu8-nav-link {
-        padding: 8px 12px;
-        font-size: 0.9rem;
-        flex-shrink: 0;
-    }
-
-    #st-chatu8-settings .st-chatu8-sidebar-footer {
-        display: none;
     }
 
     #st-chatu8-settings .st-chatu8-content {

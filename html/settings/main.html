@@ -1,7 +1,6 @@
+<!-- sanjusss <8220722+sanjusss@users.noreply.github.com> 2026-12-29 · 常用设置和折叠选项，AFPL v9 -->
 <div id="ch-tab-main">
-    <!-- 1. 核心设置 -->
-    <div class="st-chatu8-settings-section">
-        <h3><i class="fa-solid fa-sliders"></i> 核心设置</h3>
+    <div class="st-chatu8-settings-section ch-connection">
         <div class="st-chatu8-field">
             <label for="scriptEnabled">启用插件</label>
             <div class="st-chatu8-toggle">
@@ -10,21 +9,8 @@
             </div>
         </div>
         <div class="st-chatu8-field">
-            <label for="helpTipsEnabled">设置项答疑提示</label>
-            <div class="st-chatu8-toggle">
-                <input id="helpTipsEnabled" type="checkbox" />
-                <span class="st-chatu8-slider"></span>
-            </div>
-        </div>
-        <div class="st-chatu8-field">
-            <label for="disablePluginToast">插件提示关闭</label>
-            <div class="st-chatu8-toggle">
-                <input id="disablePluginToast" type="checkbox" />
-                <span class="st-chatu8-slider"></span>
-            </div>
-        </div>
-        <div class="st-chatu8-field">
-            <label for="mode">模式</label>
+            <label for="mode">生图渠道</label>
+            <div class="ch-channel">
             <select id="mode" class="st-chatu8-select">
                 <option value="sd">SD</option>
                 <option value="novelai">NovelAI</option>
@@ -32,16 +18,18 @@
                 <option value="runninghub">RunningHub</option>
                 <option value="banana">Banana/Grok</option>
             </select>
+                <button type="button" class="ch-tool" id="ch-go-backend">配置 <i class="fa-solid fa-angle-right"></i></button>
+            </div>
         </div>
         <div class="st-chatu8-field">
-            <label for="client">客户端</label>
+            <label for="client">请求方式</label>
             <select id="client" class="st-chatu8-select">
                 <option value="browser">浏览器</option>
                 <option value="jiuguan">酒馆</option>
             </select>
         </div>
         <div class="st-chatu8-field">
-            <label for="videoChannel">视频渠道选择</label>
+            <label for="videoChannel">视频渠道</label>
             <select id="videoChannel" class="st-chatu8-select">
                 <option value="none">无</option>
                 <option value="comfyui">ComfyUI</option>
@@ -49,9 +37,8 @@
             </select>
         </div>
     </div>
-    <!-- 2. 自动化与生成控制 -->
-    <div class="st-chatu8-settings-section">
-        <h3><i class="fa-solid fa-bolt"></i> 自动化与生成控制</h3>
+    <details class="st-chatu8-settings-section ch-disclosure">
+        <summary><i class="fa-solid fa-bolt"></i>自动生成与提示词</summary>
         <div class="st-chatu8-field">
             <label for="imageGenInterval">生图间隔时间（毫秒）</label>
             <input type="number" id="imageGenInterval" class="st-chatu8-text-input" min="0" step="100" placeholder="0">
@@ -64,7 +51,7 @@
             </div>
         </div>
         <div class="st-chatu8-field">
-            <label for="autoLLMImageGen">自动LLM请求生图(非同层)</label>
+            <label for="autoLLMImageGen">自动请求 LLM 生图（非同层）</label>
             <div class="st-chatu8-toggle">
                 <input id="autoLLMImageGen" type="checkbox" />
                 <span class="st-chatu8-slider"></span>
@@ -78,14 +65,14 @@
             </div>
         </div>
         <div class="st-chatu8-field">
-            <label for="zidongdianji2">自动点击(没事别开)</label>
+            <label for="zidongdianji2">持续自动点击（谨慎开启）</label>
             <div class="st-chatu8-toggle">
                 <input id="zidongdianji2" type="checkbox" />
                 <span class="st-chatu8-slider"></span>
             </div>
         </div>
         <div class="st-chatu8-field">
-            <label for="aiAutonomousResolution">AI自主分辨率</label>
+            <label for="aiAutonomousResolution">AI 选择分辨率</label>
             <div class="st-chatu8-toggle">
                 <input id="aiAutonomousResolution" type="checkbox" />
                 <span class="st-chatu8-slider"></span>
@@ -118,11 +105,9 @@
                 <span class="st-chatu8-slider"></span>
             </div>
         </div>
-    </div>
-
-    <!-- 3. 图片交互与显示 -->
-    <div class="st-chatu8-settings-section">
-        <h3><i class="fa-solid fa-image"></i> 图片交互与显示</h3>
+    </details>
+    <details class="st-chatu8-settings-section ch-disclosure">
+        <summary><i class="fa-solid fa-image"></i>图片显示与手势</summary>
         <div class="st-chatu8-field">
             <label for="imageAlignment">图片对齐方式</label>
             <select id="imageAlignment" class="st-chatu8-select">
@@ -155,7 +140,7 @@
             </div>
         </div>
         <div class="st-chatu8-field">
-            <label for="longPressToEdit">长按图片修改tag</label>
+            <label for="longPressToEdit">长按编辑提示词</label>
             <div class="st-chatu8-toggle">
                 <input id="longPressToEdit" type="checkbox" />
                 <span class="st-chatu8-slider"></span>
@@ -168,10 +153,9 @@
                 <span class="st-chatu8-slider"></span>
             </div>
         </div>
-    </div>
-    <!-- 4. 提示词标记与储存 -->
-    <div class="st-chatu8-settings-section">
-        <h3><i class="fa-solid fa-tags"></i> 提示词标记与储存</h3>
+    </details>
+    <details class="st-chatu8-settings-section ch-disclosure">
+        <summary><i class="fa-solid fa-tags"></i>提示词标记</summary>
         <div class="st-chatu8-field">
             <label for="startTag">开始标记</label>
             <input type="text" id="startTag" class="st-chatu8-text-input">
@@ -187,18 +171,34 @@
                 <span class="st-chatu8-slider"></span>
             </div>
         </div>
-    </div>
-    <!-- 5. 存储与缓存管理 -->
-    <div class="st-chatu8-settings-section">
-        <h3><i class="fa-solid fa-database"></i> 存储与缓存管理</h3>
+    </details>
+    <details class="st-chatu8-settings-section ch-disclosure">
+        <summary><i class="fa-solid fa-bell"></i>提示与通知</summary>
         <div class="st-chatu8-field">
-            <label for="cache">需要清除的缓存</label>
+            <label for="helpTipsEnabled">显示设置帮助</label>
+            <div class="st-chatu8-toggle">
+                <input id="helpTipsEnabled" type="checkbox" />
+                <span class="st-chatu8-slider"></span>
+            </div>
+        </div>
+        <div class="st-chatu8-field">
+            <label for="disablePluginToast">静音插件通知</label>
+            <div class="st-chatu8-toggle">
+                <input id="disablePluginToast" type="checkbox" />
+                <span class="st-chatu8-slider"></span>
+            </div>
+        </div>
+    </details>
+    <details class="st-chatu8-settings-section ch-disclosure">
+        <summary><i class="fa-solid fa-database"></i>存储与缓存</summary>
+        <div class="st-chatu8-field">
+            <label for="cache">清理范围</label>
             <select id="cache" class="st-chatu8-select">
                 <option value="0">不再缓存</option>
-                <option value="1">点击清除一天前的</option>
-                <option value="7">点击清除一星期前的</option>
-                <option value="30">点击清除一个月前的</option>
-                <option value="365">点击清除一年前的</option>
+                <option value="1">一天前的</option>
+                <option value="7">一星期前的</option>
+                <option value="30">一个月前的</option>
+                <option value="365">一年前的</option>
             </select>
         </div>
         <div class="st-chatu8-field">
@@ -216,21 +216,27 @@
             </div>
         </div>
         <div class="st-chatu8-field">
-            <label for="convertToJpegStorage">转JPEG储存节省70%空间(噪点明显增加)</label>
+            <label for="convertToJpegStorage">转为 JPEG 保存（有损压缩）</label>
             <div class="st-chatu8-toggle">
                 <input id="convertToJpegStorage" type="checkbox" />
                 <span class="st-chatu8-slider"></span>
             </div>
         </div>
-        <div class="st-chatu8-field">
-            <label>操作</label>
-            <div>
-                <button id="sync-server-images-btn" class="st-chatu8-btn">错误图片清理</button>
+        <div class="ch-tool-menu">
+                <button id="sync-server-images-btn" class="st-chatu8-btn">同步图片</button>
                 <button id="migrate-vibe-storage-btn" class="st-chatu8-btn">迁移 Vibe 到酒馆</button>
                 <button id="Clear-Cache" class="st-chatu8-btn danger">清除图片缓存</button>
                 <button id="migrate-database-btn" class="st-chatu8-btn">数据迁移</button>
-                <button id="diagnose-config-storage-btn" class="st-chatu8-btn">错误存储清理</button>
-            </div>
+                <button id="diagnose-config-storage-btn" class="st-chatu8-btn">检查存储</button>
         </div>
-    </div>
+    </details>
+    <details class="st-chatu8-settings-section ch-disclosure">
+        <summary><i class="fa-solid fa-box-archive"></i>备份与重置</summary>
+        <p>全局设置包含 API 密钥，请妥善保管。角色资料随会话保存，可在角色管理中单独导出。</p>
+        <div class="ch-tool-menu">
+            <button class="ch-tool" id="ch-export-settings">导出设置</button>
+            <button class="ch-tool" id="ch-import-settings">导入设置</button>
+            <button class="ch-tool ch-danger" id="ch-restore-settings">恢复默认</button>
+        </div>
+    </details>
 </div>

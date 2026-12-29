@@ -1,3 +1,4 @@
+/* sanjusss <8220722+sanjusss@users.noreply.github.com> 2026-12-29 · 移除废弃的侧栏和滚动按钮样式，AFPL v9 */
 #st-chatu8-settings {
     /* Non-color variables that are not part of the theme presets */
     --st-chatu8-border-radius: 8px;
@@ -82,34 +83,6 @@
     border-right: 1px solid var(--st-chatu8-border-color);
 }
 
-#st-chatu8-settings .st-chatu8-sidebar-header {
-    margin-bottom: 16px;
-}
-
-#st-chatu8-settings .st-chatu8-sidebar-header-buttons {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
-    gap: 8px;
-    margin-bottom: 8px;
-}
-
-#st-chatu8-settings .st-chatu8-sidebar-btn {
-    background: var(--st-chatu8-bg-tertiary);
-    border: 1px solid var(--st-chatu8-border-color);
-    color: var(--st-chatu8-text-secondary);
-    padding: 8px;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: all 0.2s;
-    font-size: 1rem;
-}
-
-#st-chatu8-settings .st-chatu8-sidebar-btn:hover {
-    background: var(--st-chatu8-accent-secondary);
-    color: var(--st-chatu8-text-highlight, white);
-    border-color: var(--st-chatu8-accent-primary);
-}
-
 #st-chatu8-settings .st-chatu8-nav {
     display: flex;
     flex-direction: column;
@@ -136,26 +109,6 @@
     background-color: var(--st-chatu8-accent-primary);
     color: var(--st-chatu8-text-highlight, white);
     font-weight: 500;
-}
-
-#st-chatu8-settings .st-chatu8-sidebar-footer {
-    margin-top: auto;
-    padding-top: 16px;
-    border-top: 1px solid var(--st-chatu8-border-color);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-#st-chatu8-settings .st-chatu8-sidebar-link {
-    color: var(--st-chatu8-text-secondary);
-    text-decoration: none;
-    font-size: 0.9rem;
-    transition: color 0.2s;
-}
-
-#st-chatu8-settings .st-chatu8-sidebar-link:hover {
-    color: var(--st-chatu8-accent-primary);
 }
 
 /* Content Area */
@@ -1291,65 +1244,6 @@
 @media (max-width: 768px) {
     #st-chatu8-settings .st-chatu8-preset-viz-dialog-wrapper .st-chatu8-workflow-viz-toolbar>div {
         flex-wrap: wrap;
-    }
-}
-
-/* ---- 智能滚动按钮 (现代化玻璃质感) ---- */
-.st-chatu8-scroll-btn {
-    position: absolute;
-    right: 30px;
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    background: rgba(128, 128, 128, 0.2);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    color: var(--st-chatu8-text-color, #fff);
-    cursor: pointer;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.3s ease, transform 0.2s ease, background 0.2s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 18px;
-    z-index: 100;
-}
-
-.st-chatu8-scroll-btn.show {
-    opacity: 1;
-    pointer-events: auto;
-}
-
-.st-chatu8-scroll-btn:hover {
-    background: rgba(128, 128, 128, 0.4);
-    transform: scale(1.1);
-}
-
-#ch-scroll-top {
-    top: 40px;
-}
-
-#ch-scroll-bottom {
-    bottom: 40px;
-}
-
-/* 适配手机端滚动按钮位置 */
-@media (max-width: 768px) {
-    #ch-scroll-top {
-        top: 85px; /* 栏目下方一点，避免遮挡顶部导航 */
-        right: 15px;
-    }
-    #ch-scroll-bottom {
-        bottom: 20px;
-        right: 15px;
-    }
-    .st-chatu8-scroll-btn {
-        width: 38px;
-        height: 38px;
-        font-size: 16px;
     }
 }
 

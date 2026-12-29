@@ -1,64 +1,71 @@
+<!-- sanjusss <8220722+sanjusss@users.noreply.github.com> 2026-12-29 · 设置导航、搜索和移动端布局，AFPL v9 -->
 <div id="st-chatu8-settings">
-    <div id="ch-settings-modal" class="st-chatu8-modal-backdrop" style="display: none;">
+    <div id="ch-settings-modal" class="st-chatu8-modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-label="智绘姬文生图设置">
         <div class="st-chatu8-modal-content" tabindex="-1">
-            <div class="st-chatu8-modal-header">
-                <div style="display: flex; align-items: center; gap: 15px;">
-                    <h2 style="margin: 0;">智绘姬 <span id="ch-version-display" class="st-chatu8-version-tag"></span><span id="ch-title-update-notification" style="display: none; color: var(--st-chatu8-accent-color); font-weight: bold; font-size: 0.8em;"> (发现新版本, 请到“关于”中更新)</span></h2>
-                    <div id="st-chatu8-ai-trigger" class="st-chatu8-ai-heart-icon" title="呼唤智绘姬 AI 助手">
-                        <img src="/scripts/extensions/third-party/st-chatu8/html/settings/智绘姬头像.png" alt="智绘姬" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%; image-rendering: -webkit-optimize-contrast; image-rendering: crisp-edges;">
-                    </div>
-                </div>
-                <span id="ch-settings-modal-close" class="st-chatu8-modal-close">&times;</span>
-            </div>
+            <header class="st-chatu8-modal-header">
+                <button type="button" id="st-chatu8-ai-trigger" title="打开智绘姬 AI 助手" aria-label="打开智绘姬 AI 助手">
+                    <img src="/scripts/extensions/third-party/st-chatu8/html/settings/智绘姬头像.png" alt="">
+                </button>
+                <h2>智绘姬 <span id="ch-version-display"></span></h2>
+                <strong id="ch-panel-page"></strong>
+                <button type="button" class="ch-header-btn" id="ch-search-open" aria-label="搜索设置" aria-expanded="false" title="搜索设置"><i class="fa-solid fa-magnifying-glass"></i><span>搜索设置</span></button>
+                <button type="button" class="ch-header-btn" id="ch-toggle-theme" title="切换主题" aria-label="切换主题"><i class="fa-solid fa-moon"></i></button>
+                <button type="button" class="ch-header-btn" id="ch-settings-modal-close" title="关闭" aria-label="关闭设置"><i class="fa-solid fa-xmark"></i></button>
+            </header>
             <div class="st-chatu8-settings-layout">
-                <div class="st-chatu8-sidebar">
-                    <div class="st-chatu8-sidebar-header">
-                        <div class="st-chatu8-sidebar-header-buttons">
-                            <button class="st-chatu8-sidebar-btn" id="ch-toggle-theme" title="切换主题"><i class="fa-solid fa-moon"></i></button>
-                            <button class="st-chatu8-sidebar-btn" id="ch-restore-settings" title="重置设置"><i class="fa-solid fa-arrow-rotate-left"></i></button>
-                            <button class="st-chatu8-sidebar-btn" id="ch-export-settings" title="导出设置"><i class="fa-solid fa-file-export"></i></button>
-                            <button class="st-chatu8-sidebar-btn" id="ch-import-settings" title="导入设置"><i class="fa-solid fa-file-import"></i></button>
+                <aside class="st-chatu8-sidebar">
+                    <nav class="st-chatu8-nav" aria-label="设置页面">
+                        <div class="ch-nav-group"><h3>常用</h3>
+                            <a href="#" class="st-chatu8-nav-link ch-quick" data-tab="main"><i class="fa-solid fa-sliders" aria-hidden="true"></i><span>主要设置</span></a>
+                            <a href="#" class="st-chatu8-nav-link ch-quick" data-tab="sd"><i class="fa-solid fa-image" aria-hidden="true"></i><span>Stable Diffusion</span></a>
+                            <a href="#" class="st-chatu8-nav-link ch-quick" data-tab="novelai"><i class="fa-solid fa-image" aria-hidden="true"></i><span>NovelAI</span></a>
+                            <a href="#" class="st-chatu8-nav-link ch-quick" data-tab="comfyui"><i class="fa-solid fa-image" aria-hidden="true"></i><span>ComfyUI</span></a>
+                            <a href="#" class="st-chatu8-nav-link ch-quick" data-tab="runninghub"><i class="fa-solid fa-image" aria-hidden="true"></i><span>RunningHub</span></a>
+                            <a href="#" class="st-chatu8-nav-link ch-quick" data-tab="banana"><i class="fa-solid fa-image" aria-hidden="true"></i><span>Banana / Grok</span></a>
+                            <a href="#" class="st-chatu8-nav-link ch-quick" data-tab="character"><i class="fa-solid fa-user-group" aria-hidden="true"></i><span>角色管理</span></a>
+                            <a href="#" class="st-chatu8-nav-link ch-quick" data-tab="log"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span>任务与日志</span></a>
+                            <a href="#" class="st-chatu8-nav-link" data-tab="image-cache"><i class="fa-solid fa-images" aria-hidden="true"></i><span>图片缓存</span></a>
                         </div>
-                    </div>
-                    <nav class="st-chatu8-nav">
-                        <a href="#" class="st-chatu8-nav-link" data-tab="main">主要设置</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="sd">SD</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="novelai">NovelAI</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="comfyui">ComfyUI</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="comfyui_video">ComfyUI视频</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="runninghub">RunningHub</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="runninghub_video">RunningHub视频</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="video_assets">视频资产</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="video_asset_gen">视频资产生成</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="banana">Banana /grok</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="llm">LLM</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="vocabulary">词库</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="knowledgeBase">资料库</a>
-                        <!-- 世界书功能暂时隐藏
-                        <a href="#" class="st-chatu8-nav-link" data-tab="worldbook">世界书</a>
-                        -->
-                        <a href="#" class="st-chatu8-nav-link" data-tab="character">角色管理</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="theme">主题设置</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="fab">悬浮球</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="image-cache">图片缓存</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="regex">正则</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="about">关于 <span id="ch-update-indicator" class="st-chatu8-update-indicator" style="display: none;" title="有新版本可用！">!</span></a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="log">日志</a>
-                        <a href="#" class="st-chatu8-nav-link" data-tab="send_data">发送数据</a>
+                        <div class="ch-nav-group"><h3>提示词</h3>
+                            <a href="#" class="st-chatu8-nav-link" data-tab="llm"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>LLM 设置</span></a>
+                            <a href="#" class="st-chatu8-nav-link" data-tab="send_data"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i><span>发送数据</span></a>
+                            <a href="#" class="st-chatu8-nav-link" data-tab="vocabulary"><i class="fa-solid fa-book" aria-hidden="true"></i><span>词库</span></a>
+                            <a href="#" class="st-chatu8-nav-link" data-tab="knowledgeBase"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>资料库</span></a>
+                            <a href="#" class="st-chatu8-nav-link" data-tab="regex"><i class="fa-solid fa-code" aria-hidden="true"></i><span>正则</span></a>
+                        </div>
+                        <div class="ch-nav-group"><h3>视频</h3>
+                            <a href="#" class="st-chatu8-nav-link" data-tab="comfyui_video"><i class="fa-solid fa-video" aria-hidden="true"></i><span>ComfyUI 视频</span></a>
+                            <a href="#" class="st-chatu8-nav-link" data-tab="runninghub_video"><i class="fa-solid fa-video" aria-hidden="true"></i><span>RunningHub 视频</span></a>
+                            <a href="#" class="st-chatu8-nav-link" data-tab="video_assets"><i class="fa-solid fa-film" aria-hidden="true"></i><span>视频资产</span></a>
+                            <a href="#" class="st-chatu8-nav-link" data-tab="video_asset_gen"><i class="fa-solid fa-clapperboard" aria-hidden="true"></i><span>资产生成</span></a>
+                        </div>
+                        <div class="ch-nav-group"><h3>偏好与帮助</h3>
+                            <a href="#" class="st-chatu8-nav-link" data-tab="fab"><i class="fa-solid fa-circle-dot" aria-hidden="true"></i><span>悬浮球</span></a>
+                            <a href="#" class="st-chatu8-nav-link" data-tab="theme"><i class="fa-solid fa-palette" aria-hidden="true"></i><span>主题设置</span></a>
+                            <a href="#" class="st-chatu8-nav-link" data-tab="about"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>关于</span><span id="ch-update-indicator" class="st-chatu8-update-indicator" style="display:none" title="有新版本可用">!</span></a>
+                        </div>
                     </nav>
-                </div>
-                <div class="st-chatu8-content">
-                    <!-- Tab content will be loaded here dynamically -->
-                </div>
-                
-                <!-- 智能滚动按钮 (现代化独立浮动) -->
-                <button id="ch-scroll-top" class="st-chatu8-scroll-btn" title="回到顶部"><i class="fa-solid fa-arrow-up"></i></button>
-                <button id="ch-scroll-bottom" class="st-chatu8-scroll-btn" title="到底部"><i class="fa-solid fa-arrow-down"></i></button>
+                </aside>
+                <div class="st-chatu8-content"></div>
+                <section id="ch-search" aria-label="查找设置" hidden>
+                    <div class="ch-tools">
+                        <input type="search" id="ch-search-input" class="st-chatu8-text-input" aria-label="搜索页面或设置项" placeholder="搜索页面或设置项" autocomplete="off">
+                        <button type="button" class="ch-tool" id="ch-search-cancel">取消</button>
+                    </div>
+                    <div id="ch-search-results"></div>
+                </section>
             </div>
+            <nav id="ch-dock" aria-label="常用页面">
+                <button type="button" data-open="main"><i class="fa-solid fa-sliders"></i>设置</button>
+                <button type="button" data-open="backend"><i class="fa-solid fa-image"></i>生图</button>
+                <button type="button" data-open="character"><i class="fa-solid fa-user-group"></i>角色</button>
+                <button type="button" data-open="log"><i class="fa-solid fa-list-check"></i>日志</button>
+                <button type="button" data-open="more" aria-expanded="false"><i class="fa-solid fa-ellipsis"></i>更多</button>
+            </nav>
         </div>
     </div>
     </div>
-    <!-- 智绘姬 AI 助手对话框 (独立于设置面板外) -->
+    <!-- 智绘姬 AI 助手对话框 -->
     <div id="st-chatu8-ai-dialog" class="st-chatu8-ai-dialog">
         <div class="st-chatu8-ai-dialog-header">
             <h3><i class="fa-solid fa-robot"></i> <span id="st-chatu8-ai-dialog-title">智绘姬 AI 助手</span> 
@@ -72,7 +79,7 @@
         <div class="st-chatu8-ai-dialog-body" id="st-chatu8-ai-chat-body">
             <div class="st-chatu8-ai-msg system-msg">
                 <div class="msg-avatar"><img src="/scripts/extensions/third-party/st-chatu8/html/settings/智绘姬头像.png" alt="智绘姬" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%; image-rendering: -webkit-optimize-contrast; image-rendering: crisp-edges;"></div>
-                <div class="msg-content">你好呀！我是智绘姬 AI 助手，有什么可以帮到你？(UI原型版)</div>
+                <div class="msg-content">你好呀！我是智绘姬 AI 助手，有什么可以帮到你？</div>
             </div>
         </div>
         <div class="st-chatu8-ai-dialog-footer">

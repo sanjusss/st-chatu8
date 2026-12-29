@@ -3,6 +3,7 @@
  * st-chatu8 (智绘姬) - SillyTavern 文生图扩展
  * 修改：sanjusss <8220722+sanjusss@users.noreply.github.com>，2026-12-29
  * 支持 RunningHub Anima LATENT 本地解码和移动端省电模式，修复手动重画与页面恢复，更新来源指向本 fork。
+ * 重构设置导航、移动端交互及角色管理，角色库和引用按会话独立保存。
  * Copyright (C) 从前跟你一样 (github.com/damoshen123)
  *
  * 【授权声明】
@@ -18,6 +19,10 @@
  * 尊重原创，从你我做起。
  * ====================================================
  */
+import { collectPresets, readPresets, transferMedia } from "./character-transfer.js";
+import { bindSettingsPanel } from "./settings-panel.js";
+import { createCharacterStore, createChatCharacters, globalSettingsOnly, presetTypes, renameOrRemove } from "./chat-characters.js";
+import { bindCharacterEditor, chooseCharacterExport, showPresetPhotos } from "./character-editor.js";
 import { bindLatentSeed, bindLatentTest, checkLatentDecoder, chooseOutput, decodeLatent, isLatent, latentMode, latentNodeIds, nextLatentSeed } from "./runninghub-latent.js";
 import { saveSettingsDebounced as saveSettingsDebounced2 } from "../../../../script.js";
 import { extension_settings } from "../../../extensions.js";
@@ -66,45 +71,17 @@ import { extension_settings as extension_settings21 } from "../../../extensions.
 import { saveSettingsDebounced as saveSettingsDebounced13, eventSource as eventSource9 } from "../../../../script.js";
 import { eventSource as eventSource10 } from "../../../../script.js";
 import { extension_settings as extension_settings22 } from "../../../extensions.js";
-import { saveSettingsDebounced as saveSettingsDebounced14 } from "../../../../script.js";
 import { eventSource as eventSource11 } from "../../../../script.js";
-import { extension_settings as extension_settings23 } from "../../../extensions.js";
-import { saveSettingsDebounced as saveSettingsDebounced15 } from "../../../../script.js";
-import { extension_settings as extension_settings24 } from "../../../extensions.js";
-import { saveSettingsDebounced as saveSettingsDebounced16 } from "../../../../script.js";
-import { extension_settings as extension_settings25 } from "../../../extensions.js";
-import { saveSettingsDebounced as saveSettingsDebounced17, eventSource as eventSource12 } from "../../../../script.js";
-import { getContext as getContext7 } from "../../../st-context.js";
-import { extension_settings as extension_settings26 } from "../../../extensions.js";
-import { saveSettingsDebounced as saveSettingsDebounced18 } from "../../../../script.js";
-import { extension_settings as extension_settings27 } from "../../../extensions.js";
+import { eventSource as eventSource12 } from "../../../../script.js";
 import { saveSettingsDebounced as saveSettingsDebounced19, eventSource as eventSource13, event_types as event_types2 } from "../../../../script.js";
 import { eventSource as eventSource14 } from "../../../../script.js";
-import { extension_settings as extension_settings28 } from "../../../extensions.js";
 import { getContext as getContext8 } from "../../../st-context.js";
-import { saveSettingsDebounced as saveSettingsDebounced20 } from "../../../../script.js";
 import { eventSource as eventSource15 } from "../../../../script.js";
 import { extension_settings as extension_settings29 } from "../../../extensions.js";
-import { saveSettingsDebounced as saveSettingsDebounced21 } from "../../../../script.js";
-import { extension_settings as extension_settings30 } from "../../../extensions.js";
-import { saveSettingsDebounced as saveSettingsDebounced22, eventSource as eventSource16 } from "../../../../script.js";
-import { getContext as getContext9 } from "../../../st-context.js";
-import { extension_settings as extension_settings31 } from "../../../extensions.js";
-import { extension_settings as extension_settings32 } from "../../../extensions.js";
-import { saveSettingsDebounced as saveSettingsDebounced23 } from "../../../../script.js";
-import { getContext as getContext10 } from "../../../st-context.js";
-import { extension_settings as extension_settings33 } from "../../../extensions.js";
-import { saveSettingsDebounced as saveSettingsDebounced24 } from "../../../../script.js";
-import { extension_settings as extension_settings34 } from "../../../extensions.js";
-import { saveSettingsDebounced as saveSettingsDebounced25 } from "../../../../script.js";
-import { extension_settings as extension_settings35 } from "../../../extensions.js";
-import { saveSettingsDebounced as saveSettingsDebounced26 } from "../../../../script.js";
+import { eventSource as eventSource16 } from "../../../../script.js";
 import { extension_settings as extension_settings36 } from "../../../extensions.js";
-import { extension_settings as extension_settings37 } from "../../../extensions.js";
-import { extension_settings as extension_settings38 } from "../../../extensions.js";
-import { saveSettingsDebounced as saveSettingsDebounced27, eventSource as eventSource17, event_types as event_types3, saveChatConditional as saveChatConditional3, chat as chat2, messageFormatting as messageFormatting2 } from "../../../../script.js";
+import { eventSource as eventSource17, event_types as event_types3, saveChatConditional as saveChatConditional3, chat as chat2, messageFormatting as messageFormatting2 } from "../../../../script.js";
 import { extension_settings as extension_settings39 } from "../../../extensions.js";
-import { getContext as getContext11 } from "../../../st-context.js";
 import { eventSource as eventSource18 } from "../../../../script.js";
 import { extension_settings as extension_settings40 } from "../../../extensions.js";
 import { getContext as getContext12 } from "../../../st-context.js";
@@ -162,7 +139,7 @@ import { extension_settings as extension_settings70 } from "../../../extensions.
 import { saveSettingsDebounced as saveSettingsDebounced43 } from "../../../../script.js";
 import { extension_settings as extension_settings90 } from "../../../extensions.js";
 import { saveSettingsDebounced as saveSettingsDebounced61 } from "../../../../script.js";
-import { eventSource as eventSource37, event_types as event_types5, saveSettingsDebounced as saveSettingsDebounced62, saveChatConditional as saveChatConditional5, saveMetadata } from "../../../../script.js";
+import { eventSource as eventSource37, event_types as event_types5, saveSettingsDebounced as saveSettingsDebounced62, saveChatConditional as saveChatConditional5 } from "../../../../script.js";
 import { extension_settings as extension_settings91 } from "../../../extensions.js";
 import { getContext as getContext18 } from "../../../st-context.js";
 import { extension_settings as extension_settings92 } from "../../../extensions.js";
@@ -205,7 +182,6 @@ import { saveSettingsDebounced as saveSettingsDebounced76, eventSource as eventS
 import { extension_settings as extension_settings60 } from "../../../extensions.js";
 import { saveSettingsDebounced as saveSettingsDebounced34, eventSource as eventSource31 } from "../../../../script.js";
 import { extension_settings as extension_settings118 } from "../../../extensions.js";
-import { getContext as getContext24 } from "../../../st-context.js";
 import { saveSettingsDebounced as saveSettingsDebounced75, eventSource as eventSource47 } from "../../../../script.js";
 import { extension_settings as extension_settings67 } from "../../../extensions.js";
 import { saveSettingsDebounced as saveSettingsDebounced40 } from "../../../../script.js";
@@ -257,8 +233,6 @@ import { extension_settings as extension_settings100 } from "../../../extensions
 import { saveSettingsDebounced as saveSettingsDebounced66 } from "../../../../script.js";
 import { extension_settings as extension_settings101 } from "../../../extensions.js";
 import { saveSettingsDebounced as saveSettingsDebounced67 } from "../../../../script.js";
-import { extension_settings as extension_settings115 } from "../../../extensions.js";
-import { saveSettingsDebounced as saveSettingsDebounced74 } from "../../../../script.js";
 import { extension_settings as extension_settings116 } from "../../../extensions.js";
 import { eventSource as eventSource46, event_types as event_types6 } from "../../../../script.js";
 import { extension_settings as extension_settings117 } from "../../../extensions.js";
@@ -1961,38 +1935,38 @@ var init_themePresets = __esm({
   "utils/settings/themePresets.js"() {
     themePresets = {
       "\u9ED8\u8BA4-\u767D\u5929": {
-        "--st-chatu8-bg-primary": "#f5f5f5",
-        "--st-chatu8-bg-secondary": "#eeeeee",
-        "--st-chatu8-bg-tertiary": "#e9e9e9",
-        "--st-chatu8-text-primary": "#212529",
-        "--st-chatu8-text-secondary": "#6c757d",
-        "--st-chatu8-accent-primary": "#007bff",
-        "--st-chatu8-accent-secondary": "#0056b3",
-        "--st-chatu8-danger-primary": "#dc3545",
-        "--st-chatu8-danger-secondary": "#c82333",
+        "--st-chatu8-bg-primary": "#f3f6f8",
+        "--st-chatu8-bg-secondary": "#ffffff",
+        "--st-chatu8-bg-tertiary": "#e7eef2",
+        "--st-chatu8-text-primary": "#202e40",
+        "--st-chatu8-text-secondary": "#526579",
+        "--st-chatu8-accent-primary": "#0d7165",
+        "--st-chatu8-accent-secondary": "#0a5b53",
+        "--st-chatu8-danger-primary": "#bc334f",
+        "--st-chatu8-danger-secondary": "#99243c",
         "--st-chatu8-danger-text": "#ffffff",
-        "--st-chatu8-border-color": "#dee2e6",
-        "--st-chatu8-dropdown-bg": "#eeeeee",
-        "--st-chatu8-dropdown-text": "#212529",
+        "--st-chatu8-border-color": "#d9e3eb",
+        "--st-chatu8-dropdown-bg": "#ffffff",
+        "--st-chatu8-dropdown-text": "#202e40",
         "--st-chatu8-dropdown-list-bg": "#ffffff",
         "--st-chatu8-text-highlight": "#ffffff"
       },
       "\u9ED8\u8BA4-\u591C\u95F4": {
-        "--st-chatu8-bg-primary": "#0a192f",
-        "--st-chatu8-bg-secondary": "#172a45",
-        "--st-chatu8-bg-tertiary": "#233554",
-        "--st-chatu8-text-primary": "#ff8c00",
-        "--st-chatu8-text-secondary": "#8892b0",
-        "--st-chatu8-accent-primary": "#ff8c00",
-        "--st-chatu8-accent-secondary": "#e67e00",
-        "--st-chatu8-danger-primary": "#dc3545",
-        "--st-chatu8-danger-secondary": "#c82333",
-        "--st-chatu8-danger-text": "#ffffff",
-        "--st-chatu8-border-color": "#233554",
-        "--st-chatu8-dropdown-bg": "#172a45",
-        "--st-chatu8-dropdown-text": "#ff8c00",
-        "--st-chatu8-dropdown-list-bg": "#233554",
-        "--st-chatu8-text-highlight": "#ffffff"
+        "--st-chatu8-bg-primary": "#10151d",
+        "--st-chatu8-bg-secondary": "#1b222e",
+        "--st-chatu8-bg-tertiary": "#293443",
+        "--st-chatu8-text-primary": "#ecf1f8",
+        "--st-chatu8-text-secondary": "#a8b7cc",
+        "--st-chatu8-accent-primary": "#70dfc5",
+        "--st-chatu8-accent-secondary": "#50bca6",
+        "--st-chatu8-danger-primary": "#ff8492",
+        "--st-chatu8-danger-secondary": "#d95c72",
+        "--st-chatu8-danger-text": "#171d26",
+        "--st-chatu8-border-color": "#303c4d",
+        "--st-chatu8-dropdown-bg": "#202a36",
+        "--st-chatu8-dropdown-text": "#ecf1f8",
+        "--st-chatu8-dropdown-list-bg": "#202a36",
+        "--st-chatu8-text-highlight": "#102623"
       },
       "\u6DF1\u6D77\u84DD": {
         "--st-chatu8-bg-primary": "#0d1b2a",
@@ -2458,8 +2432,6 @@ var init_config = __esm({
       // 设置项帮助提示开关，默认开启
       disablePluginToast: "false",
       // 插件提示关闭（生图开始/结束通知关闭）
-      characterAI: { model: "mistral", temperature: 0.8, systemPrompt: "", lastPrompt: "" },
-      outfitAI: { model: "mistral", temperature: 0.8, systemPrompt: "", lastPrompt: "" },
       newlineFixEnabled: "true",
       yushe: { "\u9ED8\u8BA4": { "fixedPrompt": "", "fixedPrompt_end": "", "negativePrompt": "" }, "\u5C0F\u9A6C\u6A21\u578B\u9ED8\u8BA4": { "fixedPrompt": "score_9,score_8_up,score_7_up,anime", "fixedPrompt_end": "", "negativePrompt": "score_4,score_3,score_2,score_1,score_5" } },
       yusheid_sd: "\u9ED8\u8BA4",
@@ -3128,16 +3100,6 @@ var init_config = __esm({
         prompt_replace: { "\u9ED8\u8BA4": { "text": "\u89E6\u53D1\u8BCD1=\u524D\u7F6E\u524D|\u63D2\u5165\u8BCD1\n\u89E6\u53D1\u8BCD2=\u524D\u7F6E\u540E|\u63D2\u5165\u8BCD2\n\u89E6\u53D1\u8BCD3=\u66FF\u6362|\u66FF\u6362\u8BCD3" } },
         prompt_replace_id: "\u9ED8\u8BA4"
       },
-      bananaCharacterPresets: {
-        "\u9ED8\u8BA4": {
-          triggers: "\u89E6\u53D1\u8BCD1|\u89E6\u53D1\u8BCD2",
-          conversation: {
-            user: { text: "", image: "" },
-            model: { text: "", image: "" }
-          }
-        }
-      },
-      bananaCharacterPresetId: "\u9ED8\u8BA4",
       gestureEnabled: false,
       clickTriggerEnabled: true,
       gesture1: [
@@ -7391,13 +7353,14 @@ async function saveConfigFile(data, options = {}) {
       body: JSON.stringify({
         image: await blobToBase642(payload.blob).then((value) => value.split(",")[1] || value),
         format: kind === "audio" ? "png" : format,
-        filename: kind === "audio" ? `${id}.png` : fileName || void 0,
-        ch_name: "chatu8_config"
+        filename: kind === "audio" ? `${id}.png` : options.library ? `${id}.${format}` : fileName || void 0,
+        ch_name: options.library ? "chatu8_characters" : "chatu8_config"
       })
     });
     if (!response.ok) throw new Error(`Upload failed: ${response.statusText}`);
     const result = await response.json();
-    ensureServerStorage()[id] = {
+    const registry = options.library ? (options.library.files ??= {}) : ensureServerStorage();
+    registry[id] = {
       path: result.path,
       date: Date.now(),
       kind,
@@ -7406,7 +7369,7 @@ async function saveConfigFile(data, options = {}) {
       size: payload.size,
       storageFormat: kind === "audio" ? "disguised-png" : format
     };
-    scheduleSettingsSave("registry");
+    if (!options.library) scheduleSettingsSave("registry");
   } else {
     await dbWriteConfigImage(id, {
       id,
@@ -7424,7 +7387,9 @@ async function saveConfigFile(data, options = {}) {
 async function getConfigFile(id, options = {}) {
   if (!id) throw Object.assign(new Error("\u914D\u7F6E\u6587\u4EF6 ID \u4E3A\u7A7A"), { code: "INVALID_ID" });
   const expectedKind = options.kind;
-  const serverEntry = extension_settings2[extensionName]?.configImageStorage?.[id];
+  const serverEntry = isCharacterMedia(id)
+    ? getChatCharacters().files?.[id]
+    : extension_settings2[extensionName]?.configImageStorage?.[id];
   if (serverEntry?.path) {
     const response = await fetch(serverEntry.path);
     if (!response.ok) throw Object.assign(new Error(`\u914D\u7F6E\u6587\u4EF6\u4E0D\u5B58\u5728: ${id}`), { code: "NOT_FOUND" });
@@ -12996,7 +12961,7 @@ function size_change(prefix) {
     $(height).trigger("input");
   }
 }
-function stylInput(message, defaultValue = "") {
+function stylInput(message, defaultValue = "", forCharacter = false) {
   return new Promise((resolve) => {
     const parent = document.getElementById("st-chatu8-settings") || document.body;
     const backdrop = document.createElement("div");
@@ -13034,6 +12999,7 @@ function stylInput(message, defaultValue = "") {
       }
       resolve(value);
     };
+    if (forCharacter) bindCharacterDialog(backdrop, () => close(false));
     cancelButton.addEventListener("click", () => close(false));
     confirmButton.addEventListener("click", () => close(messageinput.value));
     messageinput.addEventListener("keydown", (e) => {
@@ -13065,7 +13031,7 @@ ${preview}
 ...\u7B49\u5171 ${items.length} \u4E2A${itemType}`;
   }
 }
-function stylishConfirm(message) {
+function stylishConfirm(message, forCharacter = false) {
   return new Promise((resolve) => {
     const parent = document.getElementById("st-chatu8-settings") || document.body;
     const backdrop = document.createElement("div");
@@ -13091,60 +13057,14 @@ function stylishConfirm(message) {
     backdrop.appendChild(confirmBox);
     parent.appendChild(backdrop);
     const close = (value) => {
-      parent.removeChild(backdrop);
+      backdrop.remove();
       resolve(value);
     };
+    if (forCharacter) bindCharacterDialog(backdrop, () => close(false));
     cancelButton.addEventListener("click", () => close(false));
     confirmButton.addEventListener("click", () => close(true));
     confirmButton.focus();
   });
-}
-function logJSZipStatus() {
-  const jszipScripts = Array.from(document.querySelectorAll("script[src]")).map((script) => script.getAttribute("src")).filter((src) => typeof src === "string" && src.toLowerCase().includes("jszip"));
-  const pluginScopedJSZip = window.stChatu8JSZip;
-  const globalJSZip = window.JSZip;
-  const jszipConstructor = pluginScopedJSZip || globalJSZip;
-  const canInstantiate = typeof jszipConstructor === "function";
-  console.log("[st-chatu8] JSZip panel check", {
-    hasDefine: typeof globalThis.define === "function",
-    hasDefineAmd: Boolean(globalThis.define?.amd),
-    defineType: typeof globalThis.define,
-    hasRequire: typeof globalThis.require === "function",
-    requireType: typeof globalThis.require,
-    hasModule: typeof globalThis.module !== "undefined",
-    moduleType: typeof globalThis.module,
-    hasExports: typeof globalThis.exports !== "undefined",
-    exportsType: typeof globalThis.exports,
-    hasPluginScopedJSZip: typeof pluginScopedJSZip === "function",
-    pluginScopedJszipType: typeof pluginScopedJSZip,
-    pluginScopedJszipName: pluginScopedJSZip?.name,
-    hasWindowJSZip: typeof globalJSZip !== "undefined",
-    jszipType: typeof globalJSZip,
-    jszipName: globalJSZip?.name,
-    canInstantiate,
-    hasFileMethod: typeof jszipConstructor?.prototype?.file === "function",
-    hasGenerateAsyncMethod: typeof jszipConstructor?.prototype?.generateAsync === "function",
-    jszipScriptsCount: jszipScripts.length,
-    jszipScripts
-  });
-  if (!canInstantiate) {
-    return;
-  }
-  try {
-    const zip = new jszipConstructor();
-    zip.file("st-chatu8-jszip-test.txt", `panel-check-${Date.now()}`);
-    zip.generateAsync({ type: "blob" }).then((blob) => {
-      console.log("[st-chatu8] JSZip compression test passed", {
-        constructorSource: pluginScopedJSZip ? "plugin-scoped" : "window",
-        resultType: Object.prototype.toString.call(blob),
-        resultSize: blob?.size
-      });
-    }).catch((error) => {
-      console.error("[st-chatu8] JSZip compression test failed", error);
-    });
-  } catch (error) {
-    console.error("[st-chatu8] JSZip instantiation test failed", error);
-  }
 }
 function getMobileLayoutBounds(doc = document) {
   const win = doc.defaultView || window;
@@ -13182,25 +13102,8 @@ function getMobileLayoutBounds(doc = document) {
   const availableHeight = Math.max(200, bottomBound - topBound);
   return { topBound, bottomBound, availableHeight };
 }
-function applySettingsPanelMobileLayout() {
-  const panel = $("#ch-settings-modal");
-  if (!panel.length || !panel.is(":visible")) return;
-  const content = panel.find(".st-chatu8-modal-content");
-  if (window.innerWidth <= 768) {
-    const { topBound, availableHeight } = getMobileLayoutBounds(document);
-    panel.css({ "align-items": "start" });
-    content.css({
-      "margin-top": `${topBound}px`,
-      "height": `${availableHeight}px`
-    });
-  } else {
-    panel.css({ "align-items": "" });
-    content.css({
-      "margin-top": "",
-      "height": ""
-    });
-  }
-}
+let settingsPanel;
+let settingsOpener;
 function showSettingsPanel() {
   const settings3 = extension_settings5[extensionName];
   const panel = $("#ch-settings-modal");
@@ -13208,42 +13111,24 @@ function showSettingsPanel() {
     console.error("Settings panel not found!");
     return;
   }
-  logJSZipStatus();
-  const lastTab = settings3.lastTab || "main";
-  const lastTabLink = panel.find(`.st-chatu8-nav-link[data-tab="${lastTab}"]`);
-  const lastTabHidden = lastTabLink.length && lastTabLink[0].style.display === "none";
-  if (lastTabLink.length && !lastTabHidden) {
-    lastTabLink.click();
-  } else {
-    panel.find('.st-chatu8-nav-link[data-tab="main"]').click();
-  }
+  settingsOpener = document.activeElement;
   panel.css("display", "grid");
-  applySettingsPanelMobileLayout();
+  settingsPanel.select(settings3.lastTab);
   eventSource2.emit("st_chatu8_llm_preview_sync");
-  if (!settingsPanelResizeHandler) {
-    settingsPanelResizeHandler = () => {
-      if ($("#ch-settings-modal").is(":visible")) {
-        applySettingsPanelMobileLayout();
-      }
-    };
-    window.addEventListener("resize", settingsPanelResizeHandler, { passive: true });
-    window.addEventListener("orientationchange", settingsPanelResizeHandler, { passive: true });
+  if (!settings3.chatu8_code) {
+    settings3.chatu8_code = generateRandomCode();
+    saveSettingsDebounced2();
   }
+  settingsPanel.open();
   panel.find(".st-chatu8-modal-content").focus();
 }
 function hideSettingsPanel() {
+  characterStore.flush();
   const panel = $("#ch-settings-modal");
   panel.hide();
-  panel.css({ "align-items": "", "padding-top": "" });
-  panel.find(".st-chatu8-modal-content").css({
-    "margin-top": "",
-    "height": ""
-  });
-  if (settingsPanelResizeHandler) {
-    window.removeEventListener("resize", settingsPanelResizeHandler);
-    window.removeEventListener("orientationchange", settingsPanelResizeHandler);
-    settingsPanelResizeHandler = null;
-  }
+  settingsPanel.reset();
+  if (settingsOpener?.isConnected) settingsOpener.focus({ preventScroll: true });
+  settingsOpener = null;
 }
 function showToast(message, type = "info", duration = 3e3) {
   if (typeof toastr === "undefined") {
@@ -13428,7 +13313,7 @@ function updateFabSize(size) {
     fab[0].style.transition = originalTransition;
   });
 }
-var globalVideoPlayer, globalVideoController, fabIconLoadToken, fabVideoErrorRetryCount, settingsPanelResizeHandler;
+var globalVideoPlayer, globalVideoController, fabIconLoadToken, fabVideoErrorRetryCount;
 var init_ui_common = __esm({
   "utils/ui_common.js"() {
     init_config();
@@ -13441,7 +13326,6 @@ var init_ui_common = __esm({
     globalVideoController = null;
     fabIconLoadToken = 0;
     fabVideoErrorRetryCount = 0;
-    settingsPanelResizeHandler = null;
   }
 });
 
@@ -13470,7 +13354,7 @@ function createGroup(settings3, scope, name) {
     members: []
   };
   groups.push(group);
-  saveSettingsDebounced6();
+  savePresetGroups(settings3, scope);
   return group;
 }
 function renameGroup(settings3, scope, groupId, newName) {
@@ -13481,7 +13365,7 @@ function renameGroup(settings3, scope, groupId, newName) {
   if (!group) return false;
   if (groups.some((g) => g.id !== groupId && g.name === trimmed)) return false;
   group.name = trimmed;
-  saveSettingsDebounced6();
+  savePresetGroups(settings3, scope);
   return true;
 }
 function deleteGroup(settings3, scope, groupId) {
@@ -13489,7 +13373,7 @@ function deleteGroup(settings3, scope, groupId) {
   const index = groups.findIndex((g) => g.id === groupId);
   if (index === -1) return false;
   groups.splice(index, 1);
-  saveSettingsDebounced6();
+  savePresetGroups(settings3, scope);
   return true;
 }
 function moveGroup(settings3, scope, groupId, delta) {
@@ -13499,7 +13383,7 @@ function moveGroup(settings3, scope, groupId, delta) {
   const to = from + delta;
   if (to < 0 || to >= groups.length) return false;
   [groups[from], groups[to]] = [groups[to], groups[from]];
-  saveSettingsDebounced6();
+  savePresetGroups(settings3, scope);
   return true;
 }
 function getGroupsOf(settings3, scope, itemName) {
@@ -13516,7 +13400,7 @@ function toggleMembership(settings3, scope, groupId, itemName, on) {
   } else {
     return;
   }
-  saveSettingsDebounced6();
+  savePresetGroups(settings3, scope);
 }
 function filterByGroup(names, settings3, scope, groupId) {
   if (!groupId) return names;
@@ -13543,7 +13427,7 @@ function renameMember(settings3, scope, oldName, newName) {
       changed = true;
     }
   }
-  if (changed) saveSettingsDebounced6();
+  if (changed) savePresetGroups(settings3, scope);
 }
 function removeMember(settings3, scope, itemName) {
   let changed = false;
@@ -13554,7 +13438,7 @@ function removeMember(settings3, scope, itemName) {
       changed = true;
     }
   }
-  if (changed) saveSettingsDebounced6();
+  if (changed) savePresetGroups(settings3, scope);
 }
 function countMembers(group, allNames) {
   const existing = new Set(allNames);
@@ -18086,13 +17970,11 @@ function applyTheme(theme) {
   const themeIcon = document.querySelector("#ch-toggle-theme i");
   if (themeIcon) {
     const isDark = isThemeDark(fullTheme);
-    if (isDark) {
-      themeIcon.classList.remove("fa-moon");
-      themeIcon.classList.add("fa-sun");
-    } else {
-      themeIcon.classList.remove("fa-sun");
-      themeIcon.classList.add("fa-moon");
-    }
+    themeIcon.classList.toggle("fa-moon", !isDark);
+    themeIcon.classList.toggle("fa-sun", isDark);
+    const button = themeIcon.closest("button");
+    button.title = isDark ? "切换到浅色" : "切换到深色";
+    button.setAttribute("aria-label", button.title);
   }
 }
 function populateThemeColorPickers(themeId) {
@@ -18277,10 +18159,7 @@ function theme_export(all = false) {
   URL.revokeObjectURL(url);
 }
 function toggleTheme() {
-  const themeKeys = Object.keys(settings.themes);
-  const currentIndex = themeKeys.indexOf(settings.theme_id);
-  const nextIndex = (currentIndex + 1) % themeKeys.length;
-  const newThemeId = themeKeys[nextIndex];
+  const newThemeId = isThemeDark(settings.themes[settings.theme_id]) ? "默认-白天" : "默认-夜间";
   settings.theme_id = newThemeId;
   applyTheme(settings.themes[newThemeId]);
   loadThemeSettings();
@@ -18902,7 +18781,7 @@ function initFab() {
     if (!el || typeof el.closest !== "function") {
       return false;
     }
-    if (el.closest('#ch-settings-modal, #st-chatu8-settings, #st-chatu8-ai-dialog.active, #st-chatu8-opening-video-container, .st-chatu8-confirm-backdrop, .popup, .popup_outer, #shadow_popup, #dialogue_popup, .drawer-content.openDrawer, [role="dialog"]')) {
+    if (el.closest('#ch-settings-modal, #st-chatu8-settings, #st-chatu8-ai-dialog.active, .st-chatu8-confirm-backdrop, .popup, .popup_outer, #shadow_popup, #dialogue_popup, .drawer-content.openDrawer, [role="dialog"]')) {
       return true;
     }
     const fabZIndex = parseInt(window.getComputedStyle(fab).zIndex, 10) || 1e3;
@@ -29725,33 +29604,15 @@ function normalizeMediaEntry(entry, kind = "image", fallbackId = null) {
   };
 }
 function normalizeCharacterPreset(preset = {}) {
-  let result = preset;
-  if (!result || typeof result !== "object") {
-    if (typeof result === "string" && result.trim()) {
-      result = {
-        nameCN: result.trim(),
-        nameEN: "",
-        characterTraits: "",
-        photoMedia: [],
-        audioMedia: []
-      };
-    } else {
-      result = {
-        photoMedia: [],
-        audioMedia: []
-      };
-    }
+  preset.photoMedia ??= [];
+  preset.audioMedia ??= [];
+  if (!preset.photoMedia.some(item => item.id === preset.selectedPhotoId)) {
+    preset.selectedPhotoId = preset.photoMedia.at(-1)?.id || null;
   }
-  const legacyIds = Array.isArray(result.photoImageIds) ? result.photoImageIds : [];
-  const legacySingle = result.photoImageId && !legacyIds.includes(result.photoImageId) ? [result.photoImageId] : [];
-  const sourceMedia = Array.isArray(result.photoMedia) ? result.photoMedia : [];
-  result.photoMedia = [...sourceMedia, ...legacyIds, ...legacySingle].map((entry) => normalizeMediaEntry(entry, "image")).filter(Boolean).filter((entry, index, items) => items.findIndex((item) => item.id === entry.id) === index);
-  result.audioMedia = (Array.isArray(result.audioMedia) ? result.audioMedia : []).map((entry) => normalizeMediaEntry(entry, "audio")).filter(Boolean).filter((entry, index, items) => items.findIndex((item) => item.id === entry.id) === index);
-  const photoIndex = Number.isInteger(result.selectedPhotoIndex) ? result.selectedPhotoIndex : 0;
-  result.selectedPhotoId = result.selectedPhotoId && result.photoMedia.some((item) => item.id === result.selectedPhotoId) ? result.selectedPhotoId : result.photoMedia[photoIndex]?.id || result.photoMedia.at(-1)?.id || null;
-  result.selectedAudioId = result.selectedAudioId && result.audioMedia.some((item) => item.id === result.selectedAudioId) ? result.selectedAudioId : result.audioMedia[0]?.id || null;
-  result.mediaSchemaVersion = CHARACTER_CONFIG_SCHEMA_VERSION;
-  return result;
+  if (!preset.audioMedia.some(item => item.id === preset.selectedAudioId)) {
+    preset.selectedAudioId = preset.audioMedia[0]?.id || null;
+  }
+  return preset;
 }
 function normalizeCharacterEnableEntry(entry) {
   if (typeof entry === "string") return {
@@ -29770,535 +29631,114 @@ function normalizeCharacterEnableEntry(entry) {
     audioDescription: typeof source.audioDescription === "string" ? source.audioDescription : ""
   };
 }
-function normalizeCharacterEnablePreset(preset = {}) {
-  if (!preset || typeof preset !== "object") {
-    preset = { characters: [] };
-  }
-  preset.characters = (Array.isArray(preset.characters) ? preset.characters : []).map(normalizeCharacterEnableEntry).filter((entry) => entry.characterPresetName);
-  preset.mediaSchemaVersion = CHARACTER_CONFIG_SCHEMA_VERSION;
-  return preset;
-}
-function migrateCharacterSettings(settings3 = {}) {
-  if (!settings3 || typeof settings3 !== "object") return settings3;
-  if (Array.isArray(settings3.characterPresets)) {
-    const converted = {};
-    settings3.characterPresets.forEach((item, idx) => {
-      if (typeof item === "string" && item.trim()) {
-        converted[item.trim()] = { nameCN: item.trim() };
-      } else if (item && typeof item === "object") {
-        const name = item.nameCN || item.nameEN || `\u89D2\u8272_${idx + 1}`;
-        converted[name] = item;
-      }
-    });
-    settings3.characterPresets = converted;
-  } else if (settings3.characterPresets && typeof settings3.characterPresets === "object") {
-    for (const [key, preset] of Object.entries(settings3.characterPresets)) {
-      if (typeof preset === "string") {
-        const charName = preset.trim() || key;
-        delete settings3.characterPresets[key];
-        settings3.characterPresets[charName] = {
-          nameCN: charName,
-          nameEN: "",
-          characterTraits: "",
-          photoMedia: [],
-          audioMedia: []
-        };
-      } else if (!preset || typeof preset !== "object") {
-        delete settings3.characterPresets[key];
-      }
-    }
-  } else {
-    settings3.characterPresets = {};
-  }
-  for (const preset of Object.values(settings3.characterPresets || {})) {
-    if (preset && typeof preset === "object") {
-      normalizeCharacterPreset(preset);
-    }
-  }
-  if (settings3.characterEnablePresets && typeof settings3.characterEnablePresets === "object") {
-    for (const preset of Object.values(settings3.characterEnablePresets)) {
-      if (preset && typeof preset === "object") {
-        normalizeCharacterEnablePreset(preset);
-      }
-    }
-  }
-  settings3.characterConfigSchemaVersion = CHARACTER_CONFIG_SCHEMA_VERSION;
-  return settings3;
-}
-var CHARACTER_CONFIG_SCHEMA_VERSION, defaultCharacterSettings;
-var init_character_config = __esm({
-  "utils/character_config.js"() {
-    CHARACTER_CONFIG_SCHEMA_VERSION = 2;
-    defaultCharacterSettings = {
-      // 角色预设
-      characterPresets: {
-        "\u9ED8\u8BA4\u89D2\u8272": {
-          nameCN: "",
-          nameEN: "",
-          characterTraits: "",
-          // 角色特征
-          facialFeatures: "",
-          facialFeaturesBack: "",
-          upperBodySFW: "",
-          upperBodySFWBack: "",
-          fullBodySFW: "",
-          fullBodySFWBack: "",
-          upperBodyNSFW: "",
-          upperBodyNSFWBack: "",
-          fullBodyNSFW: "",
-          fullBodyNSFWBack: "",
-          outfits: [],
-          photoMedia: [],
-          audioMedia: [],
-          selectedPhotoId: null,
-          selectedAudioId: null,
-          photoImageIds: [],
-          // 兼容旧版本
-          selectedPhotoIndex: 0,
-          // 兼容旧版本
-          photoPrompt: "",
-          // 角色照片生成提示词
-          sendPhoto: false,
-          sendAudio: false,
-          generationContext: "",
-          // 生成时的上下文
-          generationWorldBook: "",
-          // 生成时的世界书触发
-          generationVariables: {}
-          // 生成时使用的 getvar 变量
-        }
-      },
-      characterPresetId: "\u9ED8\u8BA4\u89D2\u8272",
-      // 服装预设
-      outfitPresets: {
-        "\u9ED8\u8BA4\u670D\u88C5": {
-          nameCN: "",
-          nameEN: "",
-          owner: "",
-          // 归属人（英文名称）
-          upperBody: "",
-          upperBodyBack: "",
-          fullBody: "",
-          fullBodyBack: "",
-          photoImageIds: [],
-          // 服装照片数组 (configDatabase ID 列表)
-          selectedPhotoIndex: 0,
-          // 当前选中的图片索引
-          photoPrompt: "",
-          // 服装照片生成提示词
-          sendPhoto: false
-          // 是否发送图片
-        }
-      },
-      outfitPresetId: "\u9ED8\u8BA4\u670D\u88C5",
-      // 角色启用预设
-      characterEnablePresets: {
-        "\u9ED8\u8BA4\u542F\u7528\u5217\u8868": {
-          characters: []
-        }
-      },
-      characterEnablePresetId: "\u9ED8\u8BA4\u542F\u7528\u5217\u8868",
-      // 通用服装列表预设
-      outfitEnablePresets: {
-        "\u9ED8\u8BA4\u670D\u88C5\u5217\u8868": {
-          outfits: []
-        }
-      },
-      outfitEnablePresetId: "\u9ED8\u8BA4\u670D\u88C5\u5217\u8868",
-      // 通用角色列表预设
-      characterCommonPresets: {
-        "\u9ED8\u8BA4\u901A\u7528\u89D2\u8272\u5217\u8868": {
-          characters: []
-        }
-      },
-      characterCommonPresetId: "\u9ED8\u8BA4\u901A\u7528\u89D2\u8272\u5217\u8868",
-      // AI 生成设置
-      characterAI: {
-        model: "mistral",
-        temperature: 0.8,
-        systemPrompt: "\u4F60\u662F\u4E00\u4E2A\u4E13\u4E1A\u7684\u89D2\u8272\u8BBE\u8BA1\u52A9\u624B\u3002\u6839\u636E\u7528\u6237\u7684\u63CF\u8FF0\uFF0C\u751F\u6210\u8BE6\u7EC6\u7684\u89D2\u8272\u7279\u5F81\u63CF\u8FF0\u3002\u8BF7\u6309\u7167\u4EE5\u4E0B\u683C\u5F0F\u8F93\u51FA\uFF1A\n\n\u57FA\u7840\u4FE1\u606F\uFF1A\n\u5934\u90E8\u7279\u5F81\uFF1A\n\u8EAB\u4F53\u7279\u5F81\uFF1A\n\u7279\u6B8A\u7279\u5F81\uFF1A\n\u5176\u4ED6\u7279\u5F81\uFF1A\n\n\u6BCF\u4E2A\u90E8\u5206\u90FD\u8981\u8BE6\u7EC6\u63CF\u8FF0\u3002",
-        lastPrompt: ""
-      },
-      outfitAI: {
-        model: "mistral",
-        temperature: 0.8,
-        systemPrompt: "\u4F60\u662F\u4E00\u4E2A\u4E13\u4E1A\u7684\u670D\u88C5\u8BBE\u8BA1\u52A9\u624B\u3002\u6839\u636E\u7528\u6237\u7684\u63CF\u8FF0\uFF0C\u751F\u6210\u8BE6\u7EC6\u7684\u670D\u88C5\u914D\u9970\u63CF\u8FF0\u3002\u8BF7\u6309\u7167\u4EE5\u4E0B\u683C\u5F0F\u8F93\u51FA\uFF1A\n\n\u5934\u9888\u90E8\u88C5\u9970\uFF1A\n\u8EAF\u5E72\u670D\u88C5\uFF1A\n\u4E0B\u8EAB\u670D\u88C5\uFF1A\n\u624B\u811A\u914D\u9970\uFF1A\n\u5176\u4ED6\u914D\u9970\uFF1A\n\n\u6BCF\u4E2A\u90E8\u5206\u90FD\u8981\u8BE6\u7EC6\u63CF\u8FF0\u3002",
-        lastPrompt: ""
-      }
-    };
-  }
-});
+const characterStore = createCharacterStore(getContext, () => createChatCharacters(SYSTEM_INJECTION_TEMPLATES), updateCharacterStatus);
+const getChatCharacters = characterStore.current;
+const saveChatCharacters = characterStore.save;
+let characterEditor;
 
-// utils/settings/character/crypto.js
-function encryptBase64(text) {
-  if (!text) return "";
+function updateCharacterStatus(status, error) {
+  const label = document.getElementById("ch-character-status");
+  if (!label) return;
+  label.dataset.state = status;
+  label.textContent = { ready: "自动保存", saving: "保存中…", saved: "已保存", error: "保存失败，重试" }[status];
+  label.disabled = status !== "error";
+  if (error) {
+    console.error("[st-chatu8] 保存角色失败", error);
+    toastr.error("会话角色未保存，请点保存状态重试");
+  }
+}
+function savePresetGroups(data, scope) {
+  if (scope === "characterPresets" || scope === "outfitPresets") saveChatCharacters(data);
+  else saveSettingsDebounced6();
+}
+function activePreset(key) {
+  const data = getChatCharacters();
+  return data[key + "Presets"][data[key + "PresetId"]];
+}
+function saveCharacterImage(library, image, options = {}) {
+  if (!characterStore.isCurrent(library)) throw new Error("会话已切换");
+  return saveConfigImage(image, { ...options, library, id: "cfgimg_chat_" + generateUUID2() });
+}
+function saveCharacterAudio(library, audio, options = {}) {
+  if (!characterStore.isCurrent(library)) throw new Error("会话已切换");
+  return saveConfigAudio(audio, { ...options, library, id: "cfgfile_chat_" + generateUUID2() });
+}
+function isCharacterMedia(id) {
+  return /^cfg(img|file)_chat_/.test(id);
+}
+function bindCharacterDialog(backdrop, cancel) {
+  backdrop.dataset.chRoleDialog = "";
+  backdrop.addEventListener("ch-dispose", cancel, { once: true });
+}
+function askCharacterName(message, initial = "") {
+  return stylInput(message, initial, true);
+}
+function confirmCharacterAction(message) {
+  return stylishConfirm(message, true);
+}
+// The editor and gallery share one transfer format. Import assigns new file
+// ids so a copied preset never falls back to another conversation's media.
+async function exportChatPresets(type, all) {
+  const library = getChatCharacters();
+  const { key, label } = presetTypes[type];
+  const name = all ? "全部" : library[key + "PresetId"];
   try {
-    return btoa(unescape(encodeURIComponent(text)));
-  } catch (e) {
-    console.error("Base64 \u52A0\u5BC6\u5931\u8D25:", e);
-    return text;
-  }
-}
-function decryptBase64(encodedText) {
-  if (!encodedText) return "";
-  try {
-    return decodeURIComponent(escape(atob(encodedText)));
-  } catch (e) {
-    console.error("Base64 \u89E3\u5BC6\u5931\u8D25:", e);
-    return encodedText;
-  }
-}
-function encryptObjectFields(obj, fields) {
-  const encrypted = JSON.parse(JSON.stringify(obj));
-  fields.forEach((field) => {
-    if (encrypted[field]) {
-      encrypted[field] = encryptBase64(encrypted[field]);
-    }
-  });
-  return encrypted;
-}
-function decryptObjectFields(obj, fields) {
-  const decrypted = JSON.parse(JSON.stringify(obj));
-  fields.forEach((field) => {
-    if (decrypted[field]) {
-      decrypted[field] = decryptBase64(decrypted[field]);
-    }
-  });
-  return decrypted;
-}
-function encryptCharacterPreset(preset) {
-  const fields = [
-    "nameCN",
-    "nameEN",
-    "facialFeatures",
-    "facialFeaturesBack",
-    "upperBodySFW",
-    "upperBodySFWBack",
-    "fullBodySFW",
-    "fullBodySFWBack",
-    "upperBodyNSFW",
-    "upperBodyNSFWBack",
-    "fullBodyNSFW",
-    "fullBodyNSFWBack"
-  ];
-  const encrypted = encryptObjectFields(preset, fields);
-  if (preset.outfits && Array.isArray(preset.outfits)) {
-    encrypted.outfits = preset.outfits.map((name) => encryptBase64(name));
-  }
-  return encrypted;
-}
-function decryptCharacterPreset(preset) {
-  const fields = [
-    "nameCN",
-    "nameEN",
-    "facialFeatures",
-    "facialFeaturesBack",
-    "upperBodySFW",
-    "upperBodySFWBack",
-    "fullBodySFW",
-    "fullBodySFWBack",
-    "upperBodyNSFW",
-    "upperBodyNSFWBack",
-    "fullBodyNSFW",
-    "fullBodyNSFWBack"
-  ];
-  const decrypted = decryptObjectFields(preset, fields);
-  if (preset.outfits && Array.isArray(preset.outfits)) {
-    decrypted.outfits = preset.outfits.map((name) => decryptBase64(name));
-  }
-  return decrypted;
-}
-function encryptOutfitPreset(preset) {
-  const fields = ["nameCN", "nameEN", "upperBody", "upperBodyBack", "fullBody", "fullBodyBack"];
-  return encryptObjectFields(preset, fields);
-}
-function decryptOutfitPreset(preset) {
-  const fields = ["nameCN", "nameEN", "upperBody", "upperBodyBack", "fullBody", "fullBodyBack"];
-  return decryptObjectFields(preset, fields);
-}
-function encryptListPreset(preset, listKey) {
-  const encrypted = JSON.parse(JSON.stringify(preset));
-  if (preset[listKey] && Array.isArray(preset[listKey])) {
-    encrypted[listKey] = preset[listKey].map((entry) => {
-      if (typeof entry === "string") return encryptBase64(entry);
-      if (entry && typeof entry === "object") {
-        return {
-          ...entry,
-          characterPresetName: entry.characterPresetName ? encryptBase64(entry.characterPresetName) : entry.characterPresetName
-        };
-      }
-      return entry;
+    const { primary, related } = collectPresets(library, type, all);
+    const relatedNames = Object.values(related).flatMap(group => Object.keys(group));
+    const options = await chooseCharacterExport(`导出${label} · ${name}`, relatedNames);
+    if (!options || !characterStore.isCurrent(library)) return;
+    if (options.linked) Object.assign(primary, related);
+    const attachments = {};
+    await transferMedia(primary, async (kind, id, index) => {
+      if (!characterStore.isCurrent(library)) throw new Error("会话已切换");
+      const ref = kind + index;
+      attachments[ref] = kind === "audio" ? await blobToBase642((await getConfigAudio(id)).data) : await getConfigImage(id);
+      if (!attachments[ref]) throw new Error("无法读取预设附件");
+      return ref;
     });
+    if (!characterStore.isCurrent(library)) return;
+    const payload = options.encoded ? { base64: utf8ToBase64(JSON.stringify(primary)) } : primary;
+    downloadJson({ format: "st-chatu8-presets", type, ...payload, attachments }, `st-chatu8-${label}-${name}.json`);
+  } catch (error) {
+    if (characterStore.isCurrent(library)) toastr.error("导出失败 " + error.message);
   }
-  return encrypted;
 }
-function decryptListPreset(preset, listKey) {
-  const decrypted = JSON.parse(JSON.stringify(preset));
-  if (preset[listKey] && Array.isArray(preset[listKey])) {
-    decrypted[listKey] = preset[listKey].map((entry) => {
-      if (typeof entry === "string") return decryptBase64(entry);
-      if (entry && typeof entry === "object") {
-        return {
-          ...entry,
-          characterPresetName: entry.characterPresetName ? decryptBase64(entry.characterPresetName) : entry.characterPresetName
-        };
-      }
-      return entry;
-    });
-  }
-  return decrypted;
-}
-function isEncryptedData(data) {
-  return data && data._encrypted === true;
-}
-function encryptPresetNames(presets, prefix) {
-  const nameMap = {};
-  const encryptedPresets = {};
-  let counter = 1;
-  for (const name in presets) {
-    const encId = `${prefix}${String(counter).padStart(3, "0")}`;
-    nameMap[encId] = name;
-    encryptedPresets[encId] = presets[name];
-    counter++;
-  }
-  return { encryptedPresets, nameMap };
-}
-async function encryptExportData(dataToExport) {
-  const shouldEncrypt = await stylishConfirm("\u662F\u5426\u5BF9\u5BFC\u51FA\u5185\u5BB9\u8FDB\u884C Base64 \u52A0\u5BC6\u4FDD\u62A4?\n\n\u52A0\u5BC6\u540E\u53EF\u9632\u6B62\u6587\u672C\u7F16\u8F91\u5668\u76F4\u63A5\u67E5\u770B\u654F\u611F\u5185\u5BB9\u3002");
-  if (shouldEncrypt) {
-    const allNameMaps = {};
-    const charForwardMap = {};
-    const outfitForwardMap = {};
-    if (dataToExport.characters) {
-      const { encryptedPresets: encChars, nameMap: charMap } = encryptPresetNames(dataToExport.characters, "CHAR_");
-      allNameMaps.characters = charMap;
-      for (const encId in charMap) {
-        charForwardMap[charMap[encId]] = encId;
-      }
-    }
-    if (dataToExport.outfits) {
-      const { encryptedPresets: encOutfits, nameMap: outfitMap } = encryptPresetNames(dataToExport.outfits, "OUTFIT_");
-      allNameMaps.outfits = outfitMap;
-      for (const encId in outfitMap) {
-        outfitForwardMap[outfitMap[encId]] = encId;
-      }
-    }
-    if (dataToExport.characters) {
-      const { encryptedPresets: encChars, nameMap: charMap } = encryptPresetNames(dataToExport.characters, "CHAR_");
-      const encryptedCharacters = {};
-      for (const encId in encChars) {
-        const charPreset = encChars[encId];
-        let encrypted = encryptCharacterPreset(charPreset);
-        if (encrypted.outfits && encrypted.outfits.length > 0) {
-          encrypted.outfits = encrypted.outfits.map((name) => {
-            const decrypted = decryptBase64(name);
-            const encryptedId = outfitForwardMap[decrypted] || decrypted;
-            return encryptBase64(encryptedId);
-          });
-        }
-        encryptedCharacters[encId] = encrypted;
-      }
-      dataToExport.characters = encryptedCharacters;
-    }
-    if (dataToExport.outfits) {
-      const { encryptedPresets: encOutfits } = encryptPresetNames(dataToExport.outfits, "OUTFIT_");
-      const encryptedOutfits = {};
-      for (const encId in encOutfits) {
-        encryptedOutfits[encId] = encryptOutfitPreset(encOutfits[encId]);
-      }
-      dataToExport.outfits = encryptedOutfits;
-    }
-    if (dataToExport.characterEnablePresets) {
-      const { encryptedPresets: encPresets, nameMap: presetMap } = encryptPresetNames(dataToExport.characterEnablePresets, "CHAR_EN_");
-      allNameMaps.characterEnablePresets = presetMap;
-      const encryptedPresets = {};
-      for (const encId in encPresets) {
-        const preset = encPresets[encId];
-        let encrypted = encryptListPreset(preset, "characters");
-        if (encrypted.characters) {
-          encrypted.characters = encrypted.characters.map((entry) => {
-            if (typeof entry === "string") {
-              const decrypted = decryptBase64(entry);
-              return encryptBase64(charForwardMap[decrypted] || decrypted);
-            }
-            if (entry && typeof entry === "object") {
-              const decrypted = decryptBase64(entry.characterPresetName || "");
-              return {
-                ...entry,
-                characterPresetName: encryptBase64(charForwardMap[decrypted] || decrypted)
-              };
-            }
-            return entry;
-          });
-        }
-        encryptedPresets[encId] = encrypted;
-      }
-      dataToExport.characterEnablePresets = encryptedPresets;
-    }
-    if (dataToExport.outfitEnablePresets) {
-      const { encryptedPresets: encPresets, nameMap: presetMap } = encryptPresetNames(dataToExport.outfitEnablePresets, "OUTFIT_EN_");
-      allNameMaps.outfitEnablePresets = presetMap;
-      const encryptedPresets = {};
-      for (const encId in encPresets) {
-        const preset = encPresets[encId];
-        let encrypted = encryptListPreset(preset, "outfits");
-        if (encrypted.outfits) {
-          encrypted.outfits = encrypted.outfits.map((name) => {
-            const decrypted = decryptBase64(name);
-            return encryptBase64(outfitForwardMap[decrypted] || decrypted);
-          });
-        }
-        encryptedPresets[encId] = encrypted;
-      }
-      dataToExport.outfitEnablePresets = encryptedPresets;
-    }
-    if (dataToExport.characterCommonPresets) {
-      const { encryptedPresets: encPresets, nameMap: presetMap } = encryptPresetNames(dataToExport.characterCommonPresets, "CHAR_COM_");
-      allNameMaps.characterCommonPresets = presetMap;
-      const encryptedPresets = {};
-      for (const encId in encPresets) {
-        const preset = encPresets[encId];
-        let encrypted = encryptListPreset(preset, "characters");
-        if (encrypted.characters) {
-          encrypted.characters = encrypted.characters.map((entry) => {
-            if (typeof entry === "string") {
-              const decrypted = decryptBase64(entry);
-              return encryptBase64(charForwardMap[decrypted] || decrypted);
-            }
-            if (entry && typeof entry === "object") {
-              const decrypted = decryptBase64(entry.characterPresetName || "");
-              return {
-                ...entry,
-                characterPresetName: encryptBase64(charForwardMap[decrypted] || decrypted)
-              };
-            }
-            return entry;
-          });
-        }
-        encryptedPresets[encId] = encrypted;
-      }
-      dataToExport.characterCommonPresets = encryptedPresets;
-    }
-    dataToExport._nameMap = encryptBase64(JSON.stringify(allNameMaps));
-    dataToExport._encrypted = true;
-    dataToExport._version = "1.0";
-  }
-  return dataToExport;
-}
-function decryptImportData(importedData) {
-  if (!isEncryptedData(importedData)) {
-    console.log("[Character] \u5BFC\u5165\u6570\u636E\u672A\u52A0\u5BC6,\u76F4\u63A5\u8FD4\u56DE");
-    return importedData;
-  }
-  console.log("[Character] \u68C0\u6D4B\u5230\u52A0\u5BC6\u6570\u636E,\u5F00\u59CB\u89E3\u5BC6...");
-  const decryptedData = JSON.parse(JSON.stringify(importedData));
-  let allNameMaps = {};
-  if (decryptedData._nameMap) {
+function importChatPresets(type) {
+  const library = getChatCharacters();
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".json";
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file || !characterStore.isCurrent(library)) return;
     try {
-      allNameMaps = JSON.parse(decryptBase64(decryptedData._nameMap));
-      console.log("[Character] \u540D\u79F0\u6620\u5C04\u8868\u89E3\u5BC6\u6210\u529F");
-    } catch (e) {
-      console.error("[Character] \u540D\u79F0\u6620\u5C04\u8868\u89E3\u5BC6\u5931\u8D25:", e);
+      const raw = JSON.parse(await file.text());
+      if (!characterStore.isCurrent(library)) return;
+      const packet = raw.base64 ? { ...JSON.parse(base64ToUtf8(raw.base64)), format: raw.format, type: raw.type } : raw;
+      const groups = readPresets(packet, type);
+      const primary = presetTypes[type].key;
+      const conflicts = Object.entries(groups).flatMap(([key, items]) =>
+        Object.keys(items).filter(name => Object.hasOwn(library[key], name)));
+      if (conflicts.length && !await confirmCharacterAction(`覆盖此会话中的同名预设？${formatListForDialog(conflicts)}`)) return;
+      if (!characterStore.isCurrent(library)) return;
+      await transferMedia(packet, async (kind, id) => {
+        const src = raw.attachments?.[id];
+        if (typeof src !== "string" || !src.startsWith("data:" + kind + "/")) throw new Error("附件缺失或格式无效");
+        return kind === "audio" ? saveCharacterAudio(library, src) : saveCharacterImage(library, src);
+      });
+      if (!characterStore.isCurrent(library)) return;
+      for (const [key, items] of Object.entries(groups)) Object.assign(library[key], items);
+      const imported = Object.keys(groups[primary + "Presets"]);
+      library[primary + "PresetId"] = imported[0];
+      saveChatCharacters(library);
+      characterEditor.refresh();
+      toastr.success(`已导入 ${imported.length} 个${presetTypes[type].label}预设`);
+    } catch (error) {
+      if (characterStore.isCurrent(library)) toastr.error("导入失败 " + error.message);
     }
-  }
-  const charReverseMap = {};
-  const outfitReverseMap = {};
-  if (allNameMaps.characters) {
-    for (const encId in allNameMaps.characters) {
-      charReverseMap[encId] = allNameMaps.characters[encId];
-    }
-  }
-  if (allNameMaps.outfits) {
-    for (const encId in allNameMaps.outfits) {
-      outfitReverseMap[encId] = allNameMaps.outfits[encId];
-    }
-  }
-  if (decryptedData.characters) {
-    const decryptedCharacters = {};
-    for (const charKey in decryptedData.characters) {
-      const originalName = allNameMaps.characters ? allNameMaps.characters[charKey] : charKey;
-      let charPreset = decryptCharacterPreset(decryptedData.characters[charKey]);
-      if (charPreset.outfits && charPreset.outfits.length > 0) {
-        charPreset.outfits = charPreset.outfits.map((name) => outfitReverseMap[name] || name);
-      }
-      decryptedCharacters[originalName] = charPreset;
-    }
-    decryptedData.characters = decryptedCharacters;
-  }
-  if (decryptedData.outfits) {
-    const decryptedOutfits = {};
-    for (const outfitKey in decryptedData.outfits) {
-      const originalName = allNameMaps.outfits ? allNameMaps.outfits[outfitKey] : outfitKey;
-      decryptedOutfits[originalName] = decryptOutfitPreset(decryptedData.outfits[outfitKey]);
-    }
-    decryptedData.outfits = decryptedOutfits;
-  }
-  if (decryptedData.characterEnablePresets) {
-    const decryptedPresets = {};
-    for (const presetKey in decryptedData.characterEnablePresets) {
-      const originalName = allNameMaps.characterEnablePresets ? allNameMaps.characterEnablePresets[presetKey] : presetKey;
-      let preset = decryptListPreset(decryptedData.characterEnablePresets[presetKey], "characters");
-      if (preset.characters) {
-        preset.characters = preset.characters.map((entry) => {
-          if (typeof entry === "string") return charReverseMap[entry] || entry;
-          if (entry && typeof entry === "object") {
-            return {
-              ...entry,
-              characterPresetName: charReverseMap[entry.characterPresetName] || entry.characterPresetName
-            };
-          }
-          return entry;
-        });
-      }
-      decryptedPresets[originalName] = preset;
-    }
-    decryptedData.characterEnablePresets = decryptedPresets;
-  }
-  if (decryptedData.outfitEnablePresets) {
-    const decryptedPresets = {};
-    for (const presetKey in decryptedData.outfitEnablePresets) {
-      const originalName = allNameMaps.outfitEnablePresets ? allNameMaps.outfitEnablePresets[presetKey] : presetKey;
-      let preset = decryptListPreset(decryptedData.outfitEnablePresets[presetKey], "outfits");
-      if (preset.outfits) {
-        preset.outfits = preset.outfits.map((name) => outfitReverseMap[name] || name);
-      }
-      decryptedPresets[originalName] = preset;
-    }
-    decryptedData.outfitEnablePresets = decryptedPresets;
-  }
-  if (decryptedData.characterCommonPresets) {
-    const decryptedPresets = {};
-    for (const presetKey in decryptedData.characterCommonPresets) {
-      const originalName = allNameMaps.characterCommonPresets ? allNameMaps.characterCommonPresets[presetKey] : presetKey;
-      let preset = decryptListPreset(decryptedData.characterCommonPresets[presetKey], "characters");
-      if (preset.characters) {
-        preset.characters = preset.characters.map((entry) => {
-          if (typeof entry === "string") return charReverseMap[entry] || entry;
-          if (entry && typeof entry === "object") {
-            return {
-              ...entry,
-              characterPresetName: charReverseMap[entry.characterPresetName] || entry.characterPresetName
-            };
-          }
-          return entry;
-        });
-      }
-      decryptedPresets[originalName] = preset;
-    }
-    decryptedData.characterCommonPresets = decryptedPresets;
-  }
-  delete decryptedData._encrypted;
-  delete decryptedData._version;
-  delete decryptedData._nameMap;
-  console.log("[Character] \u6570\u636E\u89E3\u5BC6\u5B8C\u6210");
-  return decryptedData;
+  };
+  input.click();
 }
-var init_crypto = __esm({
-  "utils/settings/character/crypto.js"() {
-    init_ui_common();
-  }
-});
-
 // utils/ai.js
 
 
@@ -30628,7 +30068,7 @@ function replacePlaceholder2(obj, placeholder, value, replacedSet) {
   return obj;
 }
 function getCurrentOutfitPreset() {
-  const settings3 = extension_settings22[extensionName];
+  const settings3 = getChatCharacters();
   const presetId = settings3.outfitPresetId;
   if (!presetId || !settings3.outfitPresets[presetId]) {
     return null;
@@ -30916,9 +30356,10 @@ function showUserRequirementPopup() {
     setTimeout(() => textarea.focus(), 100);
     const closeModal = (result) => {
       if (fileInput) fileInput.remove();
-      parent.removeChild(backdrop);
+      backdrop.remove();
       resolve(result);
     };
+    bindCharacterDialog(backdrop, () => closeModal(null));
     cancelButton.addEventListener("click", () => closeModal(null));
     confirmButton.addEventListener("click", () => {
       const userRequirement = textarea.value.trim();
@@ -30976,9 +30417,10 @@ function showResultConfirmPopup(generatedPrompt) {
     backdrop.appendChild(modal);
     parent.appendChild(backdrop);
     const closeModal = (result, editedPrompt = null) => {
-      parent.removeChild(backdrop);
+      backdrop.remove();
       resolve({ confirmed: result, prompt: editedPrompt || generatedPrompt });
     };
+    bindCharacterDialog(backdrop, () => closeModal(null));
     cancelButton.addEventListener("click", () => closeModal(false));
     confirmButton.addEventListener("click", () => {
       closeModal(true, promptDisplay.value.trim());
@@ -30989,7 +30431,7 @@ async function handleOutfitImagePromptGenerate(userRequirement, userImages = [])
   console.log("[outfitImagePromptGen] Starting outfit image prompt generation...");
   toastr.info("\u6B63\u5728\u751F\u6210\u670D\u88C5\u56FE\u7247\u63D0\u793A\u8BCD...");
   try {
-    const settings3 = extension_settings22[extensionName];
+    const settings3 = getChatCharacters();
     const currentPreset = getCurrentOutfitPreset();
     if (!currentPreset) {
       toastr.error("\u8BF7\u5148\u9009\u62E9\u4E00\u4E2A\u670D\u88C5\u9884\u8BBE");
@@ -31027,6 +30469,7 @@ async function handleOutfitImagePromptGenerate(userRequirement, userImages = [])
     }
     updateCombinedPrompt(prompt2, diagnosticText);
     const llmOutput = await LLM_OUTFIT_DISPLAY(prompt2, { timeoutMs: 6e5 });
+    if (!characterStore.isCurrent(settings3)) return;
     console.log("[outfitImagePromptGen] LLM output:", llmOutput);
     if (!llmOutput) {
       toastr.error("LLM \u8FD4\u56DE\u7ED3\u679C\u4E3A\u7A7A");
@@ -31041,6 +30484,7 @@ async function handleOutfitImagePromptGenerate(userRequirement, userImages = [])
     }
     console.log("[outfitImagePromptGen] Extracted prompt:", extractedPrompt);
     const result = await showResultConfirmPopup(extractedPrompt);
+    if (!characterStore.isCurrent(settings3)) return;
     if (!result.confirmed) {
       toastr.info("\u5DF2\u53D6\u6D88\u4FDD\u5B58");
       return;
@@ -31048,7 +30492,7 @@ async function handleOutfitImagePromptGenerate(userRequirement, userImages = [])
     const preset = settings3.outfitPresets[currentPreset.id];
     if (preset) {
       preset.photoPrompt = result.prompt;
-      saveSettingsDebounced14();
+      saveChatCharacters(settings3);
       const photoPromptElement = document.getElementById("outfit_photo_prompt");
       if (photoPromptElement) {
         photoPromptElement.value = result.prompt;
@@ -31249,17 +30693,6 @@ function extractOutfitTags(message) {
   }
   return result;
 }
-function getCurrentOutfitPreset2() {
-  const settings3 = extension_settings23[extensionName];
-  const presetId = settings3.outfitPresetId;
-  if (!presetId || !settings3.outfitPresets[presetId]) {
-    return null;
-  }
-  return {
-    id: presetId,
-    data: settings3.outfitPresets[presetId]
-  };
-}
 function buildOutfitText2(preset) {
   const data = preset.data;
   let text = "<\u670D\u88C5>\n";
@@ -31282,8 +30715,8 @@ async function handleOutfitPromptModify(userRequirement, userImages = []) {
   console.log("[outfitPromptModify] Starting outfit prompt modify request...");
   toastr.info("\u6B63\u5728\u5904\u7406\u670D\u88C5\u63D0\u793A\u8BCD\u4FEE\u6539\u8BF7\u6C42...");
   try {
-    const settings3 = extension_settings23[extensionName];
-    const currentPreset = getCurrentOutfitPreset2();
+    const settings3 = getChatCharacters();
+    const currentPreset = getCurrentOutfitPreset();
     if (!currentPreset) {
       toastr.error("\u8BF7\u5148\u9009\u62E9\u4E00\u4E2A\u670D\u88C5\u9884\u8BBE");
       return;
@@ -31320,6 +30753,7 @@ async function handleOutfitPromptModify(userRequirement, userImages = []) {
     }
     updateCombinedPrompt(prompt2, diagnosticText);
     const llmOutput = await LLM_OUTFIT_MODIFY(prompt2, { timeoutMs: 6e5 });
+    if (!characterStore.isCurrent(settings3)) return;
     console.log("[outfitPromptModify] LLM output:", llmOutput);
     if (!llmOutput) {
       toastr.error("LLM \u8FD4\u56DE\u7ED3\u679C\u4E3A\u7A7A");
@@ -31341,7 +30775,7 @@ async function handleOutfitPromptModify(userRequirement, userImages = []) {
   }
 }
 async function updateOutfitPresetFromLLM(presetId, newData) {
-  const settings3 = extension_settings23[extensionName];
+  const settings3 = getChatCharacters();
   const preset = settings3.outfitPresets[presetId];
   if (!preset) {
     toastr.error("\u627E\u4E0D\u5230\u6307\u5B9A\u7684\u670D\u88C5\u9884\u8BBE");
@@ -31378,7 +30812,8 @@ async function updateOutfitPresetFromLLM(presetId, newData) {
     return;
   }
   message += `\u5171 ${changesCount} \u9879\u66F4\u6539,\u662F\u5426\u5E94\u7528?`;
-  const confirmed = await stylishConfirm(message);
+  const confirmed = await confirmCharacterAction(message);
+  if (!characterStore.isCurrent(settings3)) return;
   if (!confirmed) {
     toastr.info("\u5DF2\u53D6\u6D88\u66F4\u65B0");
     return;
@@ -31388,25 +30823,9 @@ async function updateOutfitPresetFromLLM(presetId, newData) {
       preset[field] = newData[field];
     }
   }
-  saveSettingsDebounced15();
-  const outfitTab = $("#st-chatu8-tab-character");
-  if (outfitTab.length) {
-    loadOutfitPreset();
-  }
-  updateOutfitFormFields(newData);
+  saveChatCharacters(settings3);
+  if (settings3.outfitPresetId === presetId) loadOutfitPresetData(presetId);
   console.log(`[outfitPromptModify] \u5DF2\u66F4\u65B0\u670D\u88C5\u9884\u8BBE "${presetId}"`);
-}
-function updateOutfitFormFields(data) {
-  const fields = ["nameCN", "nameEN", "upperBody", "upperBodyBack", "fullBody", "fullBodyBack"];
-  fields.forEach((field) => {
-    if (data[field]) {
-      const element = document.getElementById(`outfit_${field}`);
-      if (element) {
-        element.value = data[field];
-        $(element).trigger("input");
-      }
-    }
-  });
 }
 var init_outfitPromptModify = __esm({
   "utils/outfitPromptModify.js"() {
@@ -31596,61 +31015,18 @@ var init_presetSearchMatcher = __esm({
 // utils/settings/character/characterVisualSelector.js
 
 
-async function showCharacterVisualSelector(onSelect) {
-  const settings3 = extension_settings24[extensionName];
-  await showGenericVisualSelector({
-    type: "character",
-    title: "\u9009\u62E9\u89D2\u8272\u9884\u8BBE",
-    presets: settings3.characterPresets || {},
-    currentPresetIdKey: "characterPresetId",
-    defaultPresetName: "\u9ED8\u8BA4\u89D2\u8272",
-    imageIdField: "photoImageIds",
-    // 角色使用 photoImageIds 数组
-    groupScope: "characterPresets",
-    settings: settings3,
-    onSelect,
-    onRefresh: () => {
-      loadCharacterPresetList();
-    },
-    loadPresetData: loadCharacterPresetData
-  });
-}
-async function showOutfitVisualSelector(onSelect) {
-  const settings3 = extension_settings24[extensionName];
-  await showGenericVisualSelector({
-    type: "outfit",
-    title: "\u9009\u62E9\u670D\u88C5\u9884\u8BBE",
-    presets: settings3.outfitPresets || {},
-    currentPresetIdKey: "outfitPresetId",
-    defaultPresetName: "\u9ED8\u8BA4\u670D\u88C5",
-    imageIdField: "photoImageIds",
-    // 服装也使用 photoImageIds 数组
-    groupScope: "outfitPresets",
-    settings: settings3,
-    onSelect,
-    onRefresh: () => {
-      loadOutfitPresetList();
-    },
-    loadPresetData: loadOutfitPresetData
-  });
-}
-async function showGenericVisualSelector(config) {
-  const {
-    type,
-    title,
-    presets,
-    currentPresetIdKey,
-    defaultPresetName,
-    imageIdField,
-    groupScope,
-    settings: settings3,
-    onSelect,
-    onRefresh,
-    loadPresetData
-  } = config;
+async function showCharacterGallery(type) {
+  const settings3 = getChatCharacters();
+  const { initial: defaultPresetName, label } = presetTypes[type];
+  const title = `选择${label}预设`;
+  const groupScope = type + "Presets";
+  const currentPresetIdKey = type + "PresetId";
+  const presets = settings3[groupScope];
+  const onRefresh = characterEditor.refresh;
   const parent = document.getElementById("st-chatu8-settings") || document.body;
   const backdrop = document.createElement("div");
   backdrop.className = "st-chatu8-workflow-viz-backdrop";
+  backdrop.dataset.chRoleDialog = "";
   const selectedForDelete = /* @__PURE__ */ new Set();
   let isBulkDeleteMode = false;
   let currentPage = 1;
@@ -31720,6 +31096,7 @@ async function showGenericVisualSelector(config) {
     if (groupManageBtn) groupManageBtn.destroy();
     if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
   }
+  backdrop.addEventListener("ch-dispose", closeDialog, { once: true });
   const closeBtn = backdrop.querySelector(".st-chatu8-workflow-viz-close");
   closeBtn.onclick = () => closeDialog();
   backdrop.onclick = (e) => {
@@ -31804,37 +31181,9 @@ async function showGenericVisualSelector(config) {
     if (confirm(`\u786E\u5B9A\u8981\u5220\u9664\u9009\u4E2D\u7684 ${selectedForDelete.size} \u4E2A\u9884\u8BBE\u5417\uFF1F\u6B64\u64CD\u4F5C\u4E0D\u53EF\u6062\u590D\uFF01`)) {
       let deletedCount = 0;
       for (const presetName of selectedForDelete) {
-        if (presetName === defaultPresetName) {
-          continue;
-        }
-        const preset = presets[presetName];
-        if (preset) {
-          const imageIds = preset[imageIdField] || [];
-          for (const imageId of imageIds) {
-            try {
-              await deleteConfigImage(imageId);
-            } catch (e) {
-              console.warn(`Failed to delete image ${imageId} for ${presetName}`);
-            }
-          }
-          if (preset.previewImageId) {
-            try {
-              await deleteConfigImage(preset.previewImageId);
-            } catch (e) {
-              console.warn(`Failed to delete preview image for ${presetName}`);
-            }
-          }
-        }
-        if (presets[presetName]) {
-          delete presets[presetName];
-          deletedCount++;
-        }
-        removeMember(settings3, groupScope, presetName);
-        if (settings3[currentPresetIdKey] === presetName) {
-          settings3[currentPresetIdKey] = defaultPresetName;
-        }
+        if (renameOrRemove(settings3, type, presetName)) deletedCount++;
       }
-      await saveSettingsDebounced16();
+      saveChatCharacters(settings3);
       alert(`\u6210\u529F\u5220\u9664 ${deletedCount} \u4E2A\u9884\u8BBE\u3002`);
       exitBulkDeleteMode();
       updateFilteredPresets();
@@ -31917,7 +31266,6 @@ async function showGenericVisualSelector(config) {
         presetName,
         preset,
         isSelected: presetName === currentPresetId,
-        imageIdField,
         defaultPresetName,
         presets,
         settings: settings3,
@@ -31934,7 +31282,6 @@ async function showGenericVisualSelector(config) {
         },
         onCloseDialog: closeDialog,
         onRefresh,
-        loadPresetData
       });
       card.dataset.presetName = presetName;
       grid.appendChild(card);
@@ -31967,10 +31314,8 @@ async function showGenericVisualSelector(config) {
       bulkControls.refresh();
     } else {
       settings3[currentPresetIdKey] = name;
-      saveSettingsDebounced16();
-      if (loadPresetData) loadPresetData(name);
+      saveChatCharacters(settings3);
       if (onRefresh) onRefresh();
-      if (onSelect) onSelect(name);
       closeDialog();
     }
   };
@@ -32001,7 +31346,6 @@ async function createPresetCard(config) {
     presetName,
     preset,
     isSelected,
-    imageIdField,
     defaultPresetName,
     presets,
     settings: settings3,
@@ -32012,29 +31356,14 @@ async function createPresetCard(config) {
     onGroupChanged,
     onCloseDialog,
     onRefresh,
-    loadPresetData
   } = config;
   const card = document.createElement("div");
   card.className = "st-chatu8-preset-card" + (isSelected ? " selected" : "");
   const imageContainer = document.createElement("div");
   imageContainer.className = "st-chatu8-preset-card-image";
   let previewImageData = null;
-  const imageIds = preset?.[imageIdField] || [];
-  if (imageIds.length > 0) {
-    const latestImageId = imageIds[imageIds.length - 1];
-    try {
-      previewImageData = await getConfigImage(latestImageId);
-    } catch (e) {
-      console.warn("\u52A0\u8F7D\u9884\u8BBE\u9884\u89C8\u56FE\u5931\u8D25:", e);
-    }
-  }
-  if (!previewImageData && preset?.previewImageId) {
-    try {
-      previewImageData = await getConfigImage(preset.previewImageId);
-    } catch (e) {
-      console.warn("\u52A0\u8F7D\u9884\u8BBE\u9884\u89C8\u56FE\u5931\u8D25:", e);
-    }
-  }
+  const previewId = preset?.previewImageId || preset?.selectedPhotoId || preset?.photoImageIds?.[preset.selectedPhotoIndex || 0];
+  if (previewId) previewImageData = await getConfigImage(previewId);
   if (previewImageData) {
     const img = document.createElement("img");
     img.src = previewImageData;
@@ -32051,10 +31380,10 @@ async function createPresetCard(config) {
   uploadBtn.innerHTML = '<i class="fa-solid fa-image"></i>';
   uploadBtn.onclick = (e) => {
     e.stopPropagation();
-    handleImageUpload(presetName, presets, imageIdField, imageContainer);
+    handleImageUpload(settings3, preset, onRefreshGrid);
   };
   actions.appendChild(uploadBtn);
-  if (previewImageData) {
+  if (preset?.previewImageId) {
     const deleteImgBtn = document.createElement("button");
     deleteImgBtn.className = "st-chatu8-preset-action-btn danger";
     deleteImgBtn.title = "\u5220\u9664\u9884\u89C8\u56FE";
@@ -32062,17 +31391,9 @@ async function createPresetCard(config) {
     deleteImgBtn.onclick = async (e) => {
       e.stopPropagation();
       if (confirm(`\u786E\u5B9A\u8981\u5220\u9664\u9884\u8BBE "${presetName}" \u7684\u9884\u89C8\u56FE\u5417\uFF1F`)) {
-        const ids = preset?.[imageIdField] || [];
-        for (const id of ids) {
-          await deleteConfigImage(id);
-        }
-        if (preset?.previewImageId) {
-          await deleteConfigImage(preset.previewImageId);
-          delete preset.previewImageId;
-        }
-        preset[imageIdField] = [];
-        saveSettingsDebounced16();
-        refreshCardImage(imageContainer, null);
+        delete preset.previewImageId;
+        saveChatCharacters(settings3);
+        await onRefreshGrid();
       }
     };
     actions.appendChild(deleteImgBtn);
@@ -32099,71 +31420,8 @@ async function createPresetCard(config) {
         alert("\u8BE5\u540D\u79F0\u5DF2\u5B58\u5728\uFF0C\u8BF7\u4F7F\u7528\u5176\u4ED6\u540D\u79F0\u3002");
         return;
       }
-      presets[newName] = presets[presetName];
-      delete presets[presetName];
-      if (settings3[currentPresetIdKey] === presetName) {
-        settings3[currentPresetIdKey] = newName;
-      }
-      if (settings3.characterEnablePresets) {
-        for (const enablePresetId in settings3.characterEnablePresets) {
-          const enablePreset = settings3.characterEnablePresets[enablePresetId];
-          if (enablePreset.characters && Array.isArray(enablePreset.characters)) {
-            let changed = false;
-            enablePreset.characters = enablePreset.characters.map((entry) => {
-              if (typeof entry === "string") {
-                if (entry === presetName) changed = true;
-                return entry === presetName ? newName : entry;
-              }
-              if (entry?.characterPresetName === presetName) {
-                changed = true;
-                return { ...entry, characterPresetName: newName };
-              }
-              return entry;
-            });
-            if (changed) {
-              console.log(`[CharacterVisualSelector] \u5DF2\u66F4\u65B0 characterEnablePresets[${enablePresetId}] \u4E2D\u7684\u89D2\u8272 ID: ${presetName} -> ${newName}`);
-            }
-          }
-        }
-      }
-      if (settings3.characterCommonPresets) {
-        for (const commonPresetId in settings3.characterCommonPresets) {
-          const commonPreset = settings3.characterCommonPresets[commonPresetId];
-          if (commonPreset.characters && Array.isArray(commonPreset.characters)) {
-            const index = commonPreset.characters.indexOf(presetName);
-            if (index !== -1) {
-              commonPreset.characters[index] = newName;
-              console.log(`[CharacterVisualSelector] \u5DF2\u66F4\u65B0 characterCommonPresets[${commonPresetId}] \u4E2D\u7684\u89D2\u8272 ID: ${presetName} -> ${newName}`);
-            }
-          }
-        }
-      }
-      if (settings3.outfitEnablePresets) {
-        for (const enablePresetId in settings3.outfitEnablePresets) {
-          const enablePreset = settings3.outfitEnablePresets[enablePresetId];
-          if (enablePreset.outfits && Array.isArray(enablePreset.outfits)) {
-            const index = enablePreset.outfits.indexOf(presetName);
-            if (index !== -1) {
-              enablePreset.outfits[index] = newName;
-              console.log(`[CharacterVisualSelector] \u5DF2\u66F4\u65B0 outfitEnablePresets[${enablePresetId}] \u4E2D\u7684\u670D\u88C5 ID: ${presetName} -> ${newName}`);
-            }
-          }
-        }
-      }
-      if (settings3.characterPresets) {
-        for (const charPresetId in settings3.characterPresets) {
-          const charPreset = settings3.characterPresets[charPresetId];
-          if (charPreset.outfits && Array.isArray(charPreset.outfits)) {
-            const index = charPreset.outfits.indexOf(presetName);
-            if (index !== -1) {
-              charPreset.outfits[index] = newName;
-              console.log(`[CharacterVisualSelector] \u5DF2\u66F4\u65B0 characterPresets[${charPresetId}].outfits \u4E2D\u7684\u670D\u88C5 ID: ${presetName} -> ${newName}`);
-            }
-          }
-        }
-      }
-      renameMember(settings3, groupScope, presetName, newName);
-      saveSettingsDebounced16();
+      if (!renameOrRemove(settings3, groupScope === "characterPresets" ? "character" : "outfit", presetName, newName)) return;
+      saveChatCharacters(settings3);
       if (onRefresh) onRefresh();
       if (onGroupChanged) onGroupChanged();
       await onRefreshGrid();
@@ -32181,21 +31439,9 @@ async function createPresetCard(config) {
       return;
     }
     if (confirm(`\u786E\u5B9A\u8981\u5F7B\u5E95\u5220\u9664\u9884\u8BBE "${presetName}" \u5417\uFF1F\u6B64\u64CD\u4F5C\u4E0D\u53EF\u6062\u590D\uFF01`)) {
-      const ids = preset?.[imageIdField] || [];
-      for (const id of ids) {
-        await deleteConfigImage(id);
-      }
-      if (preset?.previewImageId) {
-        await deleteConfigImage(preset.previewImageId);
-      }
-      delete presets[presetName];
-      removeMember(settings3, groupScope, presetName);
       const isDeletingCurrentPreset = settings3[currentPresetIdKey] === presetName;
-      if (isDeletingCurrentPreset) {
-        settings3[currentPresetIdKey] = defaultPresetName;
-        if (loadPresetData) loadPresetData(defaultPresetName);
-      }
-      saveSettingsDebounced16();
+      if (!renameOrRemove(settings3, groupScope === "characterPresets" ? "character" : "outfit", presetName)) return;
+      saveChatCharacters(settings3);
       if (onRefresh) onRefresh();
       if (isDeletingCurrentPreset) {
         if (onCloseDialog) onCloseDialog();
@@ -32221,49 +31467,21 @@ function addPlaceholder(container) {
   placeholder.innerHTML = '<i class="fa-solid fa-image"></i>';
   container.appendChild(placeholder);
 }
-async function refreshCardImage(container, imageData) {
-  const actions = container.querySelector(".st-chatu8-preset-card-actions");
-  container.innerHTML = "";
-  if (imageData) {
-    const img = document.createElement("img");
-    img.src = imageData;
-    container.appendChild(img);
-  } else {
-    addPlaceholder(container);
-  }
-  if (actions) {
-    container.appendChild(actions);
-  }
-}
-function handleImageUpload(presetName, presets, imageIdField, container) {
+function handleImageUpload(library, preset, refresh) {
   const input = document.createElement("input");
   input.type = "file";
   input.accept = "image/*";
-  input.onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file || !characterStore.isCurrent(library)) return;
     try {
-      const reader = new FileReader();
-      reader.onload = async (readerEvent) => {
-        const base64 = readerEvent.target.result;
-        const newImageId = await saveConfigImage(base64, {
-          format: file.type.split("/")[1] || "png",
-          filename: `preset_${presetName}_preview`
-        });
-        if (!presets[presetName]) {
-          presets[presetName] = {};
-        }
-        if (!presets[presetName][imageIdField]) {
-          presets[presetName][imageIdField] = [];
-        }
-        presets[presetName][imageIdField].push(newImageId);
-        saveSettingsDebounced16();
-        refreshCardImage(container, base64);
-      };
-      reader.readAsDataURL(file);
+      const id = await saveCharacterImage(library, file, { mimeType: file.type });
+      if (!characterStore.isCurrent(library)) return;
+      preset.previewImageId = id;
+      saveChatCharacters(library);
+      await refresh();
     } catch (error) {
-      console.error("\u4E0A\u4F20\u9884\u89C8\u56FE\u5931\u8D25:", error);
-      alert("\u4E0A\u4F20\u9884\u89C8\u56FE\u5931\u8D25: " + error.message);
+      toastr.error("上传封面失败 " + error.message);
     }
   };
   input.click();
@@ -32285,11 +31503,6 @@ async function loadTransformersIsolated() {
   if (transformersLoadPromise) return transformersLoadPromise;
   const scriptSrc = `${extensionFolderPath}/transformers.min.js`;
   const absoluteScriptSrc = new URL(scriptSrc, window.location.href).href;
-  try {
-    await fetch(absoluteScriptSrc);
-  } catch (e) {
-    console.warn("[st-chatu8] transformers pre-fetch failed, falling back to direct import", e);
-  }
   const originalDefine = window.define;
   const originalModule = window.module;
   const originalExports = window.exports;
@@ -32310,21 +31523,24 @@ async function loadTransformersIsolated() {
     window.exports = originalExports;
   }
 }
+let tokenizerLoading, tokenizerRetryAfter = 0;
 async function initNovelAITokenizer() {
-  if (tokenizer) return;
-  try {
-    const transformers = await loadTransformersIsolated();
-    const { AutoTokenizer, env } = transformers;
-    env.allowLocalModels = false;
-    const modelPath = "Xenova/t5-small";
-    tokenizer = await AutoTokenizer.from_pretrained(modelPath);
-  } catch (error) {
-    console.error("[st-chatu8] \u52A0\u8F7D\u5206\u8BCD\u5668\u5931\u8D25:", error);
+  if (tokenizer || Date.now() < tokenizerRetryAfter) return;
+  if (!tokenizerLoading) {
+    tokenizerLoading = loadTransformersIsolated().then(async ({ AutoTokenizer, env }) => {
+      env.allowLocalModels = false;
+      tokenizer = await AutoTokenizer.from_pretrained("Xenova/t5-small");
+    }).catch(error => {
+      tokenizerRetryAfter = Date.now() + 60000;
+      console.warn("[st-chatu8] 分词器暂不可用", error);
+    }).finally(() => { tokenizerLoading = null; });
   }
+  await tokenizerLoading;
 }
 async function calculateNovelAITokens(prompt2) {
+  if (!prompt2?.trim()) return 0;
   if (!tokenizer) await initNovelAITokenizer();
-  if (!tokenizer || !prompt2) return 0;
+  if (!tokenizer) return 0;
   let processedPrompt = prompt2.replace(/[-+]?\d*\.?\d+::/g, "");
   processedPrompt = processedPrompt.replace(/::/g, "");
   processedPrompt = processedPrompt.replace(/[\r\n]+/g, " ");
@@ -32424,18 +31640,7 @@ var init_novelaiTokenCalculator = __esm({
 
 
 function setupOutfitControls(container) {
-  const settings3 = extension_settings25[extensionName];
-  loadOutfitPresetList();
-  container.find("#outfit_preset_id").on("change", loadOutfitPreset);
-  container.find("#outfit_new").on("click", createNewOutfitPreset);
-  container.find("#outfit_rename").on("click", renameOutfitPreset);
-  container.find("#outfit_update").on("click", updateOutfitPreset);
-  container.find("#outfit_save_as").on("click", saveOutfitPresetAs);
-  container.find("#outfit_export").on("click", exportOutfitPreset);
-  container.find("#outfit_export_all").on("click", exportAllOutfitPresets);
-  container.find("#outfit_import").on("click", importOutfitPreset);
-  container.find("#outfit_delete").on("click", deleteOutfitPreset);
-  container.find("#outfit_visual_select").on("click", handleOutfitVisualSelect);
+  container.find("#outfit_visual_select").on("click", () => showCharacterGallery("outfit"));
   container.find("#outfit_translate").on("click", translateOutfitFields);
   container.find("#outfit_photo_prompt_translate").on("click", translateOutfitPhotoPrompt);
   container.find("#outfit_clear_details").on("click", clearOutfitDetailParameters);
@@ -32446,67 +31651,10 @@ function setupOutfitControls(container) {
     document.getElementById("outfit_photo_upload_input")?.click();
   });
   container.find("#outfit_photo_upload_input").on("change", handleOutfitPhotoUpload);
-  container.find("#outfit_send_photo").on("change", function() {
-    const settings4 = extension_settings25[extensionName];
-    const presetId = settings4.outfitPresetId;
-    if (presetId && settings4.outfitPresets[presetId]) {
-      settings4.outfitPresets[presetId].sendPhoto = this.checked;
-      saveSettingsDebounced17();
-      console.log("[outfitPreset] \u5DF2\u4FDD\u5B58\u670D\u88C5\u53D1\u9001\u56FE\u7247\u8BBE\u7F6E:", this.checked);
-    }
-  });
-  bindOutfitFieldListeners();
-  loadOutfitPreset();
-}
-function loadOutfitPresetList() {
-  const settings3 = extension_settings25[extensionName];
-  const select = document.getElementById("outfit_preset_id");
-  if (!select) return;
-  select.innerHTML = "";
-  for (const presetName in settings3.outfitPresets) {
-    const option = document.createElement("option");
-    option.value = presetName;
-    option.textContent = presetName;
-    select.add(option);
-  }
-  select.value = settings3.outfitPresetId;
-}
-function loadOutfitPreset() {
-  const settings3 = extension_settings25[extensionName];
-  const select = document.getElementById("outfit_preset_id");
-  if (!select) return;
-  const newPresetId = select.value;
-  const currentPresetId = settings3.outfitPresetId;
-  if (currentPresetId && currentPresetId !== newPresetId) {
-    const currentPreset = settings3.outfitPresets[currentPresetId] || {};
-    const fields = ["nameCN", "nameEN", "upperBody", "fullBody"];
-    let isDirty = false;
-    for (const field of fields) {
-      const element = document.getElementById(`outfit_${field}`);
-      if (element && element.value !== (currentPreset[field] || "")) {
-        isDirty = true;
-        break;
-      }
-    }
-    if (isDirty) {
-      stylishConfirm("\u60A8\u6709\u672A\u4FDD\u5B58\u7684\u670D\u88C5\u6570\u636E\u3002\u8981\u653E\u5F03\u8FD9\u4E9B\u66F4\u6539\u5E76\u5207\u6362\u9884\u8BBE\u5417\uFF1F").then((confirmed) => {
-        if (confirmed) {
-          settings3.outfitPresetId = newPresetId;
-          loadOutfitPresetData(newPresetId);
-          saveSettingsDebounced17();
-        } else {
-          select.value = currentPresetId;
-        }
-      });
-      return;
-    }
-  }
-  settings3.outfitPresetId = newPresetId;
-  loadOutfitPresetData(newPresetId);
-  saveSettingsDebounced17();
+  bindPresetFields("outfit", "outfit", OUTFIT_FIELDS, debouncedUpdateOutfitTokenCounts);
 }
 function loadOutfitPresetData(presetId) {
-  const settings3 = extension_settings25[extensionName];
+  const settings3 = getChatCharacters();
   const preset = settings3.outfitPresets[presetId];
   if (!preset) return;
   const fields = ["nameCN", "nameEN", "upperBody", "upperBodyBack", "fullBody", "fullBodyBack"];
@@ -32514,8 +31662,6 @@ function loadOutfitPresetData(presetId) {
     const element = document.getElementById(`outfit_${field}`);
     if (element) {
       element.value = preset[field] || "";
-      const warning = element.closest(".st-chatu8-field-col")?.querySelector(".st-chatu8-unsaved-warning");
-      if (warning) $(warning).hide();
     }
   });
   const sendPhotoElement = document.getElementById("outfit_send_photo");
@@ -32525,351 +31671,8 @@ function loadOutfitPresetData(presetId) {
   loadOutfitPhoto(preset);
   debouncedUpdateOutfitTokenCounts();
 }
-function updateOutfitPreset() {
-  const settings3 = extension_settings25[extensionName];
-  const presetId = settings3.outfitPresetId;
-  if (!presetId || !settings3.outfitPresets[presetId]) {
-    toastr.warning('\u6CA1\u6709\u6D3B\u52A8\u7684\u670D\u88C5\u9884\u8BBE\u53EF\u4FDD\u5B58\u3002\u8BF7\u5148"\u53E6\u5B58\u4E3A"\u4E00\u4E2A\u65B0\u9884\u8BBE\u3002');
-    return;
-  }
-  saveCurrentOutfitData(presetId);
-  toastr.success(`\u670D\u88C5\u9884\u8BBE "${presetId}" \u5DF2\u4FDD\u5B58`);
-}
-function saveOutfitPresetAs() {
-  const stContext = getContext7();
-  const cardPrefix = stContext?.name2 ? `[${stContext.name2}]` : "";
-  const defaultName = cardPrefix || "";
-  stylInput("\u8BF7\u8F93\u5165\u65B0\u670D\u88C5\u9884\u8BBE\u7684\u540D\u79F0", defaultName).then((result) => {
-    if (result && result.trim() !== "") {
-      const settings3 = extension_settings25[extensionName];
-      saveCurrentOutfitData(result);
-      settings3.outfitPresetId = result;
-      loadOutfitPresetList();
-      alert(`\u670D\u88C5\u9884\u8BBE "${result}" \u5DF2\u4FDD\u5B58\u3002`);
-    }
-  });
-}
-function createNewOutfitPreset() {
-  const stContext = getContext7();
-  const cardPrefix = stContext?.name2 ? `[${stContext.name2}]` : "";
-  const defaultName = cardPrefix || "";
-  stylInput("\u8BF7\u8F93\u5165\u65B0\u670D\u88C5\u9884\u8BBE\u7684\u540D\u79F0", defaultName).then((result) => {
-    if (result && result.trim() !== "") {
-      const settings3 = extension_settings25[extensionName];
-      if (settings3.outfitPresets[result]) {
-        alert(`\u670D\u88C5\u9884\u8BBE "${result}" \u5DF2\u5B58\u5728\uFF0C\u8BF7\u4F7F\u7528\u5176\u4ED6\u540D\u79F0\u3002`);
-        return;
-      }
-      const emptyPreset = {
-        nameCN: "",
-        nameEN: "",
-        owner: "",
-        upperBody: "",
-        upperBodyBack: "",
-        fullBody: "",
-        fullBodyBack: "",
-        photoImageIds: [],
-        photoPrompt: "",
-        sendPhoto: false
-      };
-      settings3.outfitPresets[result] = emptyPreset;
-      settings3.outfitPresetId = result;
-      saveSettingsDebounced17();
-      loadOutfitPresetList();
-      loadOutfitPresetData(result);
-      toastr.success(`\u7A7A\u767D\u670D\u88C5\u9884\u8BBE "${result}" \u5DF2\u521B\u5EFA\u3002`);
-    }
-  });
-}
-function renameOutfitPreset() {
-  const settings3 = extension_settings25[extensionName];
-  const currentName = settings3.outfitPresetId;
-  if (!currentName || !settings3.outfitPresets[currentName]) {
-    alert("\u6CA1\u6709\u6D3B\u52A8\u7684\u670D\u88C5\u9884\u8BBE\u53EF\u91CD\u547D\u540D\u3002");
-    return;
-  }
-  if (currentName === "\u9ED8\u8BA4\u670D\u88C5") {
-    alert("\u9ED8\u8BA4\u9884\u8BBE\u4E0D\u80FD\u91CD\u547D\u540D\u3002");
-    return;
-  }
-  stylInput("\u8BF7\u8F93\u5165\u65B0\u7684\u670D\u88C5\u9884\u8BBE\u540D\u79F0", currentName).then((newName) => {
-    if (newName && newName.trim() !== "" && newName !== currentName) {
-      if (settings3.outfitPresets[newName]) {
-        alert("\u8BE5\u540D\u79F0\u5DF2\u5B58\u5728\uFF0C\u8BF7\u6362\u4E00\u4E2A\u540D\u79F0\u3002");
-        return;
-      }
-      settings3.outfitPresets[newName] = settings3.outfitPresets[currentName];
-      delete settings3.outfitPresets[currentName];
-      settings3.outfitPresetId = newName;
-      saveSettingsDebounced17();
-      loadOutfitPresetList();
-      try {
-        if (typeof window.loadSilterTavernChatu8Settings === "function") {
-          window.loadSilterTavernChatu8Settings();
-        }
-      } catch (error) {
-        console.warn("Failed to refresh UI after renaming preset:", error);
-      }
-      toastr.success(`\u670D\u88C5\u9884\u8BBE\u5DF2\u91CD\u547D\u540D\u4E3A "${newName}"`);
-    }
-  });
-}
-function saveCurrentOutfitData(presetId) {
-  const settings3 = extension_settings25[extensionName];
-  const preset = {};
-  const fields = ["nameCN", "nameEN", "upperBody", "upperBodyBack", "fullBody", "fullBodyBack"];
-  fields.forEach((field) => {
-    const element = document.getElementById(`outfit_${field}`);
-    if (element) {
-      preset[field] = element.value || "";
-    }
-  });
-  const photoPromptElement = document.getElementById("outfit_photo_prompt");
-  if (photoPromptElement) {
-    preset.photoPrompt = photoPromptElement.value || "";
-  }
-  const sendPhotoElement = document.getElementById("outfit_send_photo");
-  if (sendPhotoElement) {
-    preset.sendPhoto = sendPhotoElement.checked;
-  }
-  const existingPreset = settings3.outfitPresets[presetId] || {};
-  preset.photoImageIds = existingPreset.photoImageIds || [];
-  settings3.outfitPresets[presetId] = preset;
-  saveSettingsDebounced17();
-}
-function deleteOutfitPreset() {
-  const settings3 = extension_settings25[extensionName];
-  const presetId = document.getElementById("outfit_preset_id")?.value;
-  if (presetId === "\u9ED8\u8BA4\u670D\u88C5") {
-    alert("\u9ED8\u8BA4\u9884\u8BBE\u4E0D\u80FD\u5220\u9664");
-    return;
-  }
-  stylishConfirm("\u662F\u5426\u786E\u5B9A\u5220\u9664\u8BE5\u670D\u88C5\u9884\u8BBE").then((result) => {
-    if (result) {
-      delete settings3.outfitPresets[presetId];
-      settings3.outfitPresetId = "\u9ED8\u8BA4\u670D\u88C5";
-      loadOutfitPresetList();
-      loadOutfitPreset();
-      saveSettingsDebounced17();
-    }
-  });
-}
-async function exportOutfitPreset() {
-  const settings3 = extension_settings25[extensionName];
-  const presetId = settings3.outfitPresetId;
-  const preset = settings3.outfitPresets[presetId];
-  if (!preset) {
-    alert("\u6CA1\u6709\u9009\u4E2D\u7684\u670D\u88C5\u9884\u8BBE\u53EF\u5BFC\u51FA\u3002");
-    return;
-  }
-  let dataToExport = {
-    outfits: { [presetId]: preset }
-  };
-  const imageIdsToExport = /* @__PURE__ */ new Set();
-  if (preset.photoImageIds && preset.photoImageIds.length > 0) {
-    preset.photoImageIds.forEach((id) => imageIdsToExport.add(id));
-  }
-  if (imageIdsToExport.size > 0) {
-    dataToExport.images = {};
-    for (const imageId of imageIdsToExport) {
-      try {
-        const imageData = await getConfigImage(imageId);
-        if (imageData) {
-          dataToExport.images[imageId] = imageData;
-        }
-      } catch (error) {
-        console.error(`[OutfitPreset] \u83B7\u53D6\u56FE\u7247 ${imageId} \u5931\u8D25:`, error);
-      }
-    }
-    console.log(`[OutfitPreset] \u5BFC\u51FA ${Object.keys(dataToExport.images).length} \u5F20\u56FE\u7247`);
-  }
-  dataToExport = await encryptExportData(dataToExport);
-  const dataStr = JSON.stringify(dataToExport, null, 2);
-  const blob = new Blob([dataStr], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `st-chatu8-\u670D\u88C5-${presetId}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-async function exportAllOutfitPresets() {
-  const settings3 = extension_settings25[extensionName];
-  if (!settings3.outfitPresets || Object.keys(settings3.outfitPresets).length === 0) {
-    alert("\u6CA1\u6709\u670D\u88C5\u9884\u8BBE\u53EF\u5BFC\u51FA\u3002");
-    return;
-  }
-  const allOutfitNames = new Set(Object.keys(settings3.outfitPresets));
-  const relatedCharacters = {};
-  for (const charName in settings3.characterPresets) {
-    const charPreset = settings3.characterPresets[charName];
-    const charOutfits = charPreset.outfits || [];
-    const hasRelatedOutfit = charOutfits.some((outfitName) => allOutfitNames.has(outfitName));
-    if (hasRelatedOutfit) {
-      relatedCharacters[charName] = charPreset;
-    }
-  }
-  let dataToExport = {
-    outfits: settings3.outfitPresets
-  };
-  if (Object.keys(relatedCharacters).length > 0) {
-    const charNames = Object.keys(relatedCharacters);
-    const charDisplay = formatListForDialog(charNames, 8, "\u89D2\u8272");
-    const confirmMessage = `\u68C0\u6D4B\u5230 ${charNames.length} \u4E2A\u89D2\u8272\u4F7F\u7528\u4E86\u8FD9\u4E9B\u670D\u88C5${charDisplay}
-
-\u662F\u5426\u4E00\u8D77\u5BFC\u51FA\u76F8\u5173\u89D2\u8272?`;
-    const includeCharacters = await stylishConfirm(confirmMessage);
-    if (includeCharacters) {
-      dataToExport.characters = relatedCharacters;
-    }
-  }
-  const imageIdsToExport = /* @__PURE__ */ new Set();
-  for (const outfitName in settings3.outfitPresets) {
-    const outfit = settings3.outfitPresets[outfitName];
-    if (outfit.photoImageIds && outfit.photoImageIds.length > 0) {
-      outfit.photoImageIds.forEach((id) => imageIdsToExport.add(id));
-    }
-  }
-  if (dataToExport.characters) {
-    for (const charName in dataToExport.characters) {
-      const charPreset = dataToExport.characters[charName];
-      if (charPreset.photoImageIds && charPreset.photoImageIds.length > 0) {
-        charPreset.photoImageIds.forEach((id) => imageIdsToExport.add(id));
-      }
-    }
-  }
-  if (imageIdsToExport.size > 0) {
-    dataToExport.images = {};
-    for (const imageId of imageIdsToExport) {
-      try {
-        const imageData = await getConfigImage(imageId);
-        if (imageData) {
-          dataToExport.images[imageId] = imageData;
-        }
-      } catch (error) {
-        console.error(`[OutfitPreset] \u83B7\u53D6\u56FE\u7247 ${imageId} \u5931\u8D25:`, error);
-      }
-    }
-    console.log(`[OutfitPreset] \u5BFC\u51FA\u5168\u90E8\uFF1A\u5171 ${Object.keys(dataToExport.images).length} \u5F20\u56FE\u7247`);
-  }
-  dataToExport = await encryptExportData(dataToExport);
-  const dataStr = JSON.stringify(dataToExport, null, 2);
-  const blob = new Blob([dataStr], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "st-chatu8-\u670D\u88C5-\u5168\u90E8.json";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-function importOutfitPreset() {
-  const settings3 = extension_settings25[extensionName];
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = ".json";
-  input.onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async (readerEvent) => {
-      try {
-        let importedData = JSON.parse(readerEvent.target.result);
-        importedData = decryptImportData(importedData);
-        let outfitsToImport = {};
-        let imagesToImport = importedData.images || {};
-        if (importedData.outfits) {
-          outfitsToImport = importedData.outfits;
-        } else {
-          outfitsToImport = importedData;
-        }
-        let importedImagesCount = 0;
-        const imageIdMapping = {};
-        if (Object.keys(imagesToImport).length > 0) {
-          console.log(`[OutfitPreset] \u6B63\u5728\u5BFC\u5165 ${Object.keys(imagesToImport).length} \u5F20\u56FE\u7247...`);
-          for (const oldImageId in imagesToImport) {
-            try {
-              const imageData = imagesToImport[oldImageId];
-              const newImageId = await saveConfigImage(imageData);
-              imageIdMapping[oldImageId] = newImageId;
-              importedImagesCount++;
-            } catch (error) {
-              console.error(`[OutfitPreset] \u5BFC\u5165\u56FE\u7247 ${oldImageId} \u5931\u8D25:`, error);
-            }
-          }
-          console.log(`[OutfitPreset] \u6210\u529F\u5BFC\u5165 ${importedImagesCount} \u5F20\u56FE\u7247`);
-          for (const outfitName in outfitsToImport) {
-            const outfitPreset = outfitsToImport[outfitName];
-            if (outfitPreset.photoImageIds && outfitPreset.photoImageIds.length > 0) {
-              outfitPreset.photoImageIds = outfitPreset.photoImageIds.map(
-                (oldId) => imageIdMapping[oldId] || oldId
-              );
-            }
-          }
-        }
-        let newPresetsCount = 0;
-        for (const key in outfitsToImport) {
-          if (outfitsToImport.hasOwnProperty(key)) {
-            if (!settings3.outfitPresets.hasOwnProperty(key)) {
-              newPresetsCount++;
-            }
-            settings3.outfitPresets[key] = outfitsToImport[key];
-          }
-        }
-        saveSettingsDebounced17();
-        loadOutfitPresetList();
-        const firstImportedKey = Object.keys(outfitsToImport)[0];
-        if (firstImportedKey) {
-          settings3.outfitPresetId = firstImportedKey;
-          const select = document.getElementById("outfit_preset_id");
-          if (select) select.value = firstImportedKey;
-          loadOutfitPresetData(firstImportedKey);
-        }
-        let message = `\u6210\u529F\u5BFC\u5165 ${Object.keys(outfitsToImport).length} \u4E2A\u670D\u88C5\u9884\u8BBE\uFF0C\u5176\u4E2D ${newPresetsCount} \u4E2A\u662F\u5168\u65B0\u7684\u3002`;
-        if (importedImagesCount > 0) {
-          message += `
-\u540C\u65F6\u5BFC\u5165 ${importedImagesCount} \u5F20\u56FE\u7247\u3002`;
-        }
-        alert(message);
-      } catch (err) {
-        alert("\u5BFC\u5165\u5931\u8D25\uFF0C\u8BF7\u786E\u4FDD\u6587\u4EF6\u662F\u6B63\u786E\u7684JSON\u683C\u5F0F\u3002\n\u9519\u8BEF\u4FE1\u606F: " + err.message);
-        console.error("Error importing outfit presets:", err);
-      }
-    };
-    reader.readAsText(file);
-  };
-  input.click();
-}
-function handleOutfitVisualSelect() {
-  showOutfitVisualSelector((presetName) => {
-    const select = document.getElementById("outfit_preset_id");
-    if (select) {
-      select.value = presetName;
-    }
-  });
-}
-function bindOutfitFieldListeners() {
-  const fields = ["nameCN", "nameEN", "upperBody", "upperBodyBack", "fullBody", "fullBodyBack"];
-  fields.forEach((field) => {
-    const element = document.getElementById(`outfit_${field}`);
-    if (element) {
-      $(element).on("input", function() {
-        const settings3 = extension_settings25[extensionName];
-        const presetName = settings3.outfitPresetId;
-        const warning = $(this).closest(".st-chatu8-field-col").find(".st-chatu8-unsaved-warning");
-        $(warning).hide();
-        if (presetName && settings3.outfitPresets[presetName]) {
-          saveCurrentOutfitData(presetName);
-        }
-      });
-      $(element).on("input", debouncedUpdateOutfitTokenCounts);
-    }
-  });
-}
 async function updateOutfitTokenCounts() {
+  const editing = activePreset("outfit");
   let totalTokens = 0;
   const tokenCounts = {};
   const tokenFields = ["upperBody", "upperBodyBack", "fullBody", "fullBodyBack"];
@@ -32883,10 +31686,12 @@ async function updateOutfitTokenCounts() {
       tokenCounts[field] = 0;
     }
   }
+  if (editing !== activePreset("outfit")) return;
   for (const field of tokenFields) {
     const display = document.getElementById(`outfit_${field}_tokens`);
     if (display) {
-      display.textContent = `\u5F53\u524D\u5360\u7528: ${tokenCounts[field] || 0} | \u603B\u5360\u7528: ${totalTokens}`;
+      display.hidden = !tokenCounts[field];
+      display.textContent = tokenCounts[field] ? `${tokenCounts[field]} tokens` : "";
     }
   }
   const frontTotal = (tokenCounts.upperBody || 0) + (tokenCounts.fullBody || 0);
@@ -32904,9 +31709,11 @@ function cleanTagForTranslation(tag) {
   return tag.replace(/^[\{\[\(\<]+|[\}\]\)\>]+$/g, "").replace(/^\{+|\}+$/g, "").replace(/:[\d.]+$/, "").trim();
 }
 async function clearOutfitDetailParameters() {
-  const confirmed = await stylishConfirm(
-    "\u786E\u5B9A\u8981\u6E05\u7A7A\u6240\u6709\u8BE6\u7EC6\u53C2\u6570\u5417\uFF1F\n\n\u8FD9\u5C06\u6E05\u7A7A\u4EE5\u4E0B\u5B57\u6BB5\uFF1A\n- \u4E0A\u534A\u8EAB\u63CF\u8FF0\uFF08\u6B63\u9762/\u80CC\u9762\uFF09\n- \u5168\u8EAB\u63CF\u8FF0\uFF08\u6B63\u9762/\u80CC\u9762\uFF09\n\n\u6B64\u64CD\u4F5C\u4E0D\u4F1A\u81EA\u52A8\u4FDD\u5B58\uFF0C\u60A8\u9700\u8981\u624B\u52A8\u4FDD\u5B58\u66F4\u6539\u3002"
+  const editing = activePreset("outfit");
+  const confirmed = await confirmCharacterAction(
+    "\u786E\u5B9A\u8981\u6E05\u7A7A\u6240\u6709\u8BE6\u7EC6\u53C2\u6570\u5417\uFF1F 清空后将自动保存。"
   );
+  if (editing !== activePreset("outfit")) return;
   if (!confirmed) {
     return;
   }
@@ -32926,6 +31733,7 @@ async function clearOutfitDetailParameters() {
   toastr.success("\u8BE6\u7EC6\u53C2\u6570\u5DF2\u6E05\u7A7A\uFF0C\u8BF7\u8BB0\u5F97\u4FDD\u5B58\u66F4\u6539\u3002");
 }
 async function translateOutfitFields() {
+  const editing = activePreset("outfit");
   const fields = ["upperBody", "upperBodyBack", "fullBody", "fullBodyBack"];
   const fieldsToTranslate = [];
   const allTags = [];
@@ -32950,6 +31758,7 @@ async function translateOutfitFields() {
   try {
     const combinedText = uniqueCleanedTags.join(", ");
     const result = await translatePromptTags(combinedText);
+    if (editing !== activePreset("outfit")) return;
     if (result && result.results) {
       const translationMap = {};
       for (const item of result.results) {
@@ -32987,14 +31796,13 @@ async function translateOutfitFields() {
 async function loadOutfitPhoto(preset) {
   const photoPreview = document.getElementById("outfit_photo_preview");
   const photoPlaceholder = document.getElementById("outfit_photo_placeholder");
+  photoPreview.removeAttribute("src");
+  photoPreview.style.display = "none";
+  photoPreview.onclick = null;
+  photoPlaceholder.style.display = "flex";
   const photoPromptElement = document.getElementById("outfit_photo_prompt");
   if (photoPromptElement) {
     photoPromptElement.value = preset.photoPrompt || "";
-  }
-  if (preset.photoImageId && (!preset.photoImageIds || preset.photoImageIds.length === 0)) {
-    preset.photoImageIds = [preset.photoImageId];
-    delete preset.photoImageId;
-    saveSettingsDebounced17();
   }
   const imageIds = preset.photoImageIds || [];
   let selectedIndex = preset.selectedPhotoIndex || 0;
@@ -33005,6 +31813,7 @@ async function loadOutfitPhoto(preset) {
     const selectedImageId = imageIds[selectedIndex];
     try {
       const imageData = await getConfigImage(selectedImageId);
+      if (preset !== activePreset("outfit")) return;
       if (imageData && photoPreview && photoPlaceholder) {
         photoPreview.src = imageData;
         photoPreview.style.display = "block";
@@ -33014,6 +31823,7 @@ async function loadOutfitPhoto(preset) {
         return;
       }
     } catch (error) {
+      if (preset !== activePreset("outfit")) return;
       console.error("[OutfitPreset] \u52A0\u8F7D\u670D\u88C5\u7167\u7247\u5931\u8D25:", error);
     }
   }
@@ -33026,7 +31836,7 @@ async function loadOutfitPhoto(preset) {
   }
 }
 async function handleOutfitPhotoGenerate() {
-  const settings3 = extension_settings25[extensionName];
+  const settings3 = getChatCharacters();
   const presetId = settings3.outfitPresetId;
   const preset = settings3.outfitPresets[presetId];
   if (!preset) {
@@ -33053,13 +31863,15 @@ async function handleOutfitPhotoGenerate() {
     toastr.clear();
     if (responseData.success && responseData.imageData) {
       try {
-        const imageId = await saveConfigImage(responseData.imageData);
+        if (!characterStore.isCurrent(settings3)) return;
+        const imageId = await saveCharacterImage(settings3, responseData.imageData);
         if (!preset.photoImageIds) {
           preset.photoImageIds = [];
         }
         preset.photoImageIds.push(imageId);
         preset.selectedPhotoIndex = preset.photoImageIds.length - 1;
-        saveSettingsDebounced17();
+        saveChatCharacters(settings3);
+        if (preset !== activePreset("outfit")) return;
         const photoPreview = document.getElementById("outfit_photo_preview");
         const photoPlaceholder = document.getElementById("outfit_photo_placeholder");
         if (photoPreview && photoPlaceholder) {
@@ -33094,7 +31906,7 @@ function handleOutfitPhotoGeneratePrompt() {
 async function handleOutfitPhotoUpload(event) {
   const input = event.target;
   if (!input.files || !input.files[0]) return;
-  const settings3 = extension_settings25[extensionName];
+  const settings3 = getChatCharacters();
   const presetId = settings3.outfitPresetId;
   const preset = settings3.outfitPresets[presetId];
   if (!preset) {
@@ -33112,13 +31924,15 @@ async function handleOutfitPhotoUpload(event) {
   reader.onload = async (e) => {
     try {
       const imageData = e.target.result;
-      const imageId = await saveConfigImage(imageData);
+      if (!characterStore.isCurrent(settings3)) return;
+      const imageId = await saveCharacterImage(settings3, imageData);
       if (!preset.photoImageIds) {
         preset.photoImageIds = [];
       }
       preset.photoImageIds.push(imageId);
       preset.selectedPhotoIndex = preset.photoImageIds.length - 1;
-      saveSettingsDebounced17();
+      saveChatCharacters(settings3);
+      if (preset !== activePreset("outfit")) return;
       const photoPreview = document.getElementById("outfit_photo_preview");
       const photoPlaceholder = document.getElementById("outfit_photo_placeholder");
       if (photoPreview && photoPlaceholder) {
@@ -33153,6 +31967,7 @@ function handleOutfitPhotoModifyPrompt() {
   const parent = document.getElementById("st-chatu8-settings") || document.body;
   const backdrop = document.createElement("div");
   backdrop.className = "st-chatu8-confirm-backdrop";
+  backdrop.dataset.chRoleDialog = "";
   const modal = document.createElement("div");
   modal.className = "st-chatu8-confirm-box st-chatu8-popup-modal";
   const title = document.createElement("h3");
@@ -33290,6 +32105,7 @@ function handleOutfitPhotoModifyPrompt() {
   });
 }
 async function translateOutfitPhotoPrompt() {
+  const editing = activePreset("outfit");
   const element = document.getElementById("outfit_photo_prompt");
   if (!element || !element.value || !element.value.trim()) {
     toastr.info("\u6CA1\u6709\u627E\u5230\u9700\u8981\u7FFB\u8BD1\u7684\u63D0\u793A\u8BCD\u5185\u5BB9\u3002");
@@ -33308,6 +32124,7 @@ async function translateOutfitPhotoPrompt() {
   try {
     const combinedText = uniqueTags.join(", ");
     const result = await translatePromptTags(combinedText);
+    if (editing !== activePreset("outfit")) return;
     if (result && result.results) {
       const translationMap = {};
       for (const item of result.results) {
@@ -33334,312 +32151,16 @@ async function translateOutfitPhotoPrompt() {
     toastr.error("\u7FFB\u8BD1\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5 LLM \u8BBE\u7F6E\u3002");
   }
 }
-async function showOutfitImageViewer(imageIds, initialIndex) {
-  const settings3 = extension_settings25[extensionName];
-  const presetId = settings3.outfitPresetId;
-  const preset = settings3.outfitPresets[presetId];
-  if (!imageIds || imageIds.length === 0) {
-    toastr.warning("\u6CA1\u6709\u53EF\u663E\u793A\u7684\u56FE\u7247");
-    return;
-  }
-  let currentIndex = Math.max(0, Math.min(initialIndex, imageIds.length - 1));
-  const parent = document.getElementById("st-chatu8-settings") || document.body;
-  const backdrop = document.createElement("div");
-  backdrop.className = "st-chatu8-confirm-backdrop";
-  backdrop.style.cssText = `
-        z-index: 10002;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 20px;
-        box-sizing: border-box;
-    `;
-  const container = document.createElement("div");
-  container.style.cssText = `
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        max-width: 95vw;
-        max-height: 95vh;
-        background: var(--SmartThemeBlurTintColor, rgba(0, 0, 0, 0.8));
-        border-radius: 12px;
-        padding: 20px;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-    `;
-  const imageArea = document.createElement("div");
-  imageArea.style.cssText = `
-        display: flex;
-        align-items: center;
-        gap: 15px;
-        position: relative;
-    `;
-  const leftButton = document.createElement("button");
-  leftButton.innerHTML = '<i class="fa-solid fa-chevron-left"></i>';
-  leftButton.className = "st-chatu8-btn";
-  leftButton.style.cssText = `
-        width: 50px;
-        height: 50px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 20px;
-        background: rgba(255, 255, 255, 0.1);
-        transition: all 0.2s ease;
-    `;
-  imageArea.appendChild(leftButton);
-  const img = document.createElement("img");
-  img.style.cssText = `
-        max-width: calc(95vw - 180px);
-        max-height: calc(95vh - 160px);
-        object-fit: contain;
-        border-radius: 8px;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-    `;
-  imageArea.appendChild(img);
-  const rightButton = document.createElement("button");
-  rightButton.innerHTML = '<i class="fa-solid fa-chevron-right"></i>';
-  rightButton.className = "st-chatu8-btn";
-  rightButton.style.cssText = `
-        width: 50px;
-        height: 50px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 20px;
-        background: rgba(255, 255, 255, 0.1);
-        transition: all 0.2s ease;
-    `;
-  imageArea.appendChild(rightButton);
-  container.appendChild(imageArea);
-  const indexIndicator = document.createElement("div");
-  indexIndicator.style.cssText = `
-        margin-top: 12px;
-        font-size: 14px;
-        color: inherit;
-        opacity: 0.8;
-    `;
-  container.appendChild(indexIndicator);
-  const buttonContainer = document.createElement("div");
-  buttonContainer.style.cssText = `
-        display: flex;
-        gap: 15px;
-        margin-top: 20px;
-        justify-content: center;
-    `;
-  const downloadButton = document.createElement("button");
-  downloadButton.innerHTML = '<i class="fa-solid fa-download"></i> \u4E0B\u8F7D\u56FE\u7247';
-  downloadButton.className = "st-chatu8-btn";
-  downloadButton.style.cssText = `
-        background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
-        padding: 10px 20px;
-        font-size: 14px;
-    `;
-  buttonContainer.appendChild(downloadButton);
-  const deleteButton = document.createElement("button");
-  deleteButton.innerHTML = '<i class="fa-solid fa-trash"></i> \u5220\u9664\u56FE\u7247';
-  deleteButton.className = "st-chatu8-btn";
-  deleteButton.style.cssText = `
-        background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
-        padding: 10px 20px;
-        font-size: 14px;
-    `;
-  buttonContainer.appendChild(deleteButton);
-  const deleteOthersButton = document.createElement("button");
-  deleteOthersButton.innerHTML = '<i class="fa-solid fa-trash-can"></i> \u5220\u9664\u5176\u4ED6';
-  deleteOthersButton.className = "st-chatu8-btn";
-  deleteOthersButton.style.cssText = `
-        background: linear-gradient(135deg, #fd7e14 0%, #e65c00 100%);
-        padding: 10px 20px;
-        font-size: 14px;
-    `;
-  buttonContainer.appendChild(deleteOthersButton);
-  const closeButton = document.createElement("button");
-  closeButton.innerHTML = '<i class="fa-solid fa-xmark"></i> \u5173\u95ED';
-  closeButton.className = "st-chatu8-btn";
-  closeButton.style.cssText = `
-        padding: 10px 20px;
-        font-size: 14px;
-    `;
-  buttonContainer.appendChild(closeButton);
-  container.appendChild(buttonContainer);
-  backdrop.appendChild(container);
-  parent.appendChild(backdrop);
-  const imageCache = {};
-  const loadImage2 = async (index) => {
-    if (index < 0 || index >= imageIds.length) return;
-    currentIndex = index;
-    const imageId = imageIds[currentIndex];
-    indexIndicator.textContent = `${currentIndex + 1} / ${imageIds.length}`;
-    leftButton.style.opacity = currentIndex === 0 ? "0.3" : "1";
-    leftButton.style.pointerEvents = currentIndex === 0 ? "none" : "auto";
-    rightButton.style.opacity = currentIndex === imageIds.length - 1 ? "0.3" : "1";
-    rightButton.style.pointerEvents = currentIndex === imageIds.length - 1 ? "none" : "auto";
-    try {
-      let imageData = imageCache[imageId];
-      if (!imageData) {
-        imageData = await getConfigImage(imageId);
-        if (imageData) {
-          imageCache[imageId] = imageData;
-        }
-      }
-      if (imageData) {
-        img.src = imageData;
-      } else {
-        img.src = "";
-        toastr.warning("\u56FE\u7247\u52A0\u8F7D\u5931\u8D25");
-      }
-    } catch (error) {
-      console.error("[OutfitPreset] \u52A0\u8F7D\u56FE\u7247\u5931\u8D25:", error);
-      img.src = "";
-    }
-  };
-  const closeViewer = async () => {
-    document.removeEventListener("keydown", handleKeyDown);
-    if (preset) {
-      preset.selectedPhotoIndex = currentIndex;
-      saveSettingsDebounced17();
-      const photoPreview = document.getElementById("outfit_photo_preview");
-      const photoPlaceholder = document.getElementById("outfit_photo_placeholder");
-      if (imageIds.length > 0 && currentIndex >= 0 && currentIndex < imageIds.length) {
-        try {
-          const selectedImageId = imageIds[currentIndex];
-          const imageData = imageCache[selectedImageId] || await getConfigImage(selectedImageId);
-          if (imageData && photoPreview && photoPlaceholder) {
-            photoPreview.src = imageData;
-            photoPreview.style.display = "block";
-            photoPlaceholder.style.display = "none";
-            photoPreview.style.cursor = "pointer";
-            photoPreview.onclick = () => showOutfitImageViewer(imageIds, currentIndex);
-          }
-        } catch (error) {
-          console.error("[OutfitPreset] \u66F4\u65B0\u9884\u89C8\u56FE\u5931\u8D25:", error);
-        }
-      }
-    }
-    parent.removeChild(backdrop);
-  };
-  const handleKeyDown = (e) => {
-    if (e.key === "ArrowLeft" && currentIndex > 0) {
-      loadImage2(currentIndex - 1);
-    } else if (e.key === "ArrowRight" && currentIndex < imageIds.length - 1) {
-      loadImage2(currentIndex + 1);
-    } else if (e.key === "Escape") {
-      closeViewer();
-    }
-  };
-  leftButton.addEventListener("click", () => {
-    if (currentIndex > 0) loadImage2(currentIndex - 1);
+function showOutfitImageViewer(imageIds, initialIndex) {
+  showPresetPhotos("outfit", imageIds, initialIndex, {
+    store: characterStore, read: getConfigImage, confirm: confirmCharacterAction, reload: loadOutfitPhoto
   });
-  rightButton.addEventListener("click", () => {
-    if (currentIndex < imageIds.length - 1) loadImage2(currentIndex + 1);
-  });
-  closeButton.addEventListener("click", closeViewer);
-  document.addEventListener("keydown", handleKeyDown);
-  downloadButton.addEventListener("click", () => {
-    try {
-      const currentImageData = imageCache[imageIds[currentIndex]];
-      if (!currentImageData) {
-        toastr.warning("\u56FE\u7247\u672A\u52A0\u8F7D\u5B8C\u6210");
-        return;
-      }
-      const link = document.createElement("a");
-      link.href = currentImageData;
-      const outfitName = preset?.nameCN || preset?.nameEN || presetId || "outfit";
-      const timestamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-      link.download = `${outfitName}_${currentIndex + 1}_${timestamp}.png`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      toastr.success("\u56FE\u7247\u4E0B\u8F7D\u6210\u529F");
-    } catch (error) {
-      console.error("[OutfitPreset] \u4E0B\u8F7D\u56FE\u7247\u5931\u8D25:", error);
-      toastr.error("\u4E0B\u8F7D\u56FE\u7247\u5931\u8D25: " + error.message);
-    }
-  });
-  deleteButton.addEventListener("click", async () => {
-    const confirmed = await stylishConfirm("\u786E\u5B9A\u8981\u5220\u9664\u8FD9\u5F20\u670D\u88C5\u56FE\u7247\u5417\uFF1F\u6B64\u64CD\u4F5C\u4E0D\u53EF\u64A4\u9500\u3002");
-    if (confirmed) {
-      try {
-        const imageIdToDelete = imageIds[currentIndex];
-        if (imageIdToDelete) {
-          await deleteConfigImage(imageIdToDelete);
-        }
-        if (preset && preset.photoImageIds) {
-          const deleteIndex = preset.photoImageIds.indexOf(imageIdToDelete);
-          if (deleteIndex > -1) {
-            preset.photoImageIds.splice(deleteIndex, 1);
-            saveSettingsDebounced17();
-          }
-        }
-        imageIds.splice(currentIndex, 1);
-        if (imageIds.length > 0) {
-          if (currentIndex >= imageIds.length) {
-            currentIndex = imageIds.length - 1;
-          }
-          loadImage2(currentIndex);
-          toastr.success("\u56FE\u7247\u5DF2\u5220\u9664");
-        } else {
-          closeViewer();
-          toastr.success("\u56FE\u7247\u5DF2\u5220\u9664");
-          const photoPreview = document.getElementById("outfit_photo_preview");
-          const photoPlaceholder = document.getElementById("outfit_photo_placeholder");
-          if (photoPreview && photoPlaceholder) {
-            photoPreview.src = "";
-            photoPreview.style.display = "none";
-            photoPreview.onclick = null;
-            photoPreview.style.cursor = "default";
-            photoPlaceholder.style.display = "flex";
-          }
-        }
-        delete imageCache[imageIdToDelete];
-      } catch (error) {
-        console.error("[OutfitPreset] \u5220\u9664\u56FE\u7247\u5931\u8D25:", error);
-        toastr.error("\u5220\u9664\u56FE\u7247\u5931\u8D25: " + error.message);
-      }
-    }
-  });
-  deleteOthersButton.addEventListener("click", async () => {
-    if (imageIds.length <= 1) {
-      toastr.info("\u6CA1\u6709\u5176\u4ED6\u56FE\u7247\u53EF\u5220\u9664");
-      return;
-    }
-    const confirmed = await stylishConfirm(`\u786E\u5B9A\u8981\u5220\u9664\u5F53\u524D\u56FE\u7247\u4E4B\u5916\u7684 ${imageIds.length - 1} \u5F20\u56FE\u7247\u5417\uFF1F\u6B64\u64CD\u4F5C\u4E0D\u53EF\u64A4\u9500\u3002`);
-    if (confirmed) {
-      try {
-        const currentImageId = imageIds[currentIndex];
-        const idsToDelete = imageIds.filter((id, idx) => idx !== currentIndex);
-        for (const imageId of idsToDelete) {
-          if (imageId) {
-            await deleteConfigImage(imageId);
-            delete imageCache[imageId];
-          }
-        }
-        if (preset && preset.photoImageIds) {
-          preset.photoImageIds = [currentImageId];
-          saveSettingsDebounced17();
-        }
-        imageIds.length = 0;
-        imageIds.push(currentImageId);
-        currentIndex = 0;
-        loadImage2(0);
-        toastr.success(`\u5DF2\u5220\u9664 ${idsToDelete.length} \u5F20\u5176\u4ED6\u56FE\u7247`);
-      } catch (error) {
-        console.error("[OutfitPreset] \u5220\u9664\u5176\u4ED6\u56FE\u7247\u5931\u8D25:", error);
-        toastr.error("\u5220\u9664\u5176\u4ED6\u56FE\u7247\u5931\u8D25: " + error.message);
-      }
-    }
-  });
-  await loadImage2(currentIndex);
 }
 var activeOutfitPhotoRequests, outfitTokenCalcTimeout;
 var init_outfitPreset = __esm({
   "utils/settings/character/outfitPreset.js"() {
     init_config();
     init_ui_common();
-    init_crypto();
     init_ai();
     init_configDatabase();
     init_outfitImagePromptGen();
@@ -33729,42 +32250,8 @@ function applyInjectionTemplate(templateStr, dataMap) {
   }
   return resultLines.join("\n");
 }
-function ensureInjectionTemplatesInit() {
-  const settings3 = extension_settings26[extensionName];
-  if (!settings3) return;
-  let modified = false;
-  if (!settings3.injectionTemplates || typeof settings3.injectionTemplates !== "object") {
-    settings3.injectionTemplates = { presets: {}, currentPresetId: "\u9ED8\u8BA4\u65B9\u6848" };
-    modified = true;
-  }
-  if (!settings3.injectionTemplates.presets || typeof settings3.injectionTemplates.presets !== "object") {
-    settings3.injectionTemplates.presets = {};
-    modified = true;
-  }
-  const hadVideoPreset = Boolean(settings3.injectionTemplates.presets["\u89C6\u9891\u6CE8\u5165"]);
-  for (const [id, tpl] of Object.entries(SYSTEM_INJECTION_TEMPLATES)) {
-    if (!settings3.injectionTemplates.presets[id]) {
-      settings3.injectionTemplates.presets[id] = { ...tpl };
-      modified = true;
-    }
-  }
-  if (!hadVideoPreset) {
-    settings3.injectionTemplates.currentPresetId = "\u89C6\u9891\u6CE8\u5165";
-    modified = true;
-    console.log("[st-chatu8] \u68C0\u6D4B\u5230\u7F3A\u5C11\u300C\u89C6\u9891\u6CE8\u5165\u300D\u63D0\u793A\u8BCD\u6A21\u677F\u65B9\u6848\uFF0C\u5DF2\u81EA\u52A8\u5BFC\u5165\u5E76\u751F\u6548\u3002");
-  }
-  const currentId = settings3.injectionTemplates.currentPresetId;
-  if (!currentId || !settings3.injectionTemplates.presets[currentId]) {
-    settings3.injectionTemplates.currentPresetId = "\u89C6\u9891\u6CE8\u5165" in settings3.injectionTemplates.presets ? "\u89C6\u9891\u6CE8\u5165" : "\u9ED8\u8BA4\u65B9\u6848";
-    modified = true;
-  }
-  if (modified) {
-    saveSettingsDebounced18();
-  }
-}
 function getActiveInjectionTemplates() {
-  ensureInjectionTemplatesInit();
-  const settings3 = extension_settings26[extensionName];
+  const settings3 = getChatCharacters();
   const defaults = SYSTEM_INJECTION_TEMPLATES["\u9ED8\u8BA4\u65B9\u6848"];
   const currentId = settings3?.injectionTemplates?.currentPresetId || "\u9ED8\u8BA4\u65B9\u6848";
   const preset = settings3?.injectionTemplates?.presets?.[currentId] || {};
@@ -33794,8 +32281,7 @@ function readTemplatesFromUI(container) {
   return result;
 }
 function updateInjectionTemplateUI(container) {
-  ensureInjectionTemplatesInit();
-  const settings3 = extension_settings26[extensionName];
+  const settings3 = getChatCharacters();
   if (!settings3?.injectionTemplates) return;
   const presets = settings3.injectionTemplates.presets;
   const currentId = settings3.injectionTemplates.currentPresetId || "\u9ED8\u8BA4\u65B9\u6848";
@@ -33841,8 +32327,7 @@ function renderInjectionTemplateLivePreview(container) {
   container.find("#tpl_live_preview").val(sections.join("\n\n"));
 }
 function exportCurrentInjectionTemplate(container) {
-  ensureInjectionTemplatesInit();
-  const injTpl = extension_settings26[extensionName]?.injectionTemplates;
+  const injTpl = getChatCharacters()?.injectionTemplates;
   const currentId = injTpl?.currentPresetId || "\u9ED8\u8BA4\u65B9\u6848";
   const currentData = readTemplatesFromUI(container);
   const exportData = {
@@ -33865,8 +32350,7 @@ function exportCurrentInjectionTemplate(container) {
   toastr.success(`\u5DF2\u5BFC\u51FA\u6CE8\u5165\u6A21\u677F\u65B9\u6848\u300C${currentId}\u300D`);
 }
 function exportAllInjectionTemplates(container) {
-  ensureInjectionTemplatesInit();
-  const injTpl = extension_settings26[extensionName]?.injectionTemplates;
+  const injTpl = getChatCharacters()?.injectionTemplates;
   if (!injTpl?.presets || Object.keys(injTpl.presets).length === 0) {
     toastr.warning("\u6CA1\u6709\u53EF\u5BFC\u51FA\u7684\u6CE8\u5165\u6A21\u677F\u65B9\u6848");
     return;
@@ -33903,6 +32387,7 @@ function normalizeTemplatePresetData(obj) {
   };
 }
 function importInjectionTemplatePreset(container) {
+  const library = getChatCharacters();
   const input = document.createElement("input");
   input.type = "file";
   input.accept = ".json";
@@ -33911,6 +32396,7 @@ function importInjectionTemplatePreset(container) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = async (e) => {
+        if (!characterStore.isCurrent(library)) return;
       try {
         let parsed = JSON.parse(e.target.result);
         if (!parsed || typeof parsed !== "object") {
@@ -33929,8 +32415,7 @@ function importInjectionTemplatePreset(container) {
         } else {
           presetsToImport = parsed;
         }
-        ensureInjectionTemplatesInit();
-        const injTpl = extension_settings26[extensionName].injectionTemplates;
+        const injTpl = getChatCharacters().injectionTemplates;
         let importedCount = 0;
         let lastImportedId = null;
         for (const [rawName, rawPreset] of Object.entries(presetsToImport)) {
@@ -33939,12 +32424,13 @@ function importInjectionTemplatePreset(container) {
           let finalName = String(rawName).trim();
           if (!finalName) continue;
           if (injTpl.presets[finalName]) {
-            const confirmed = await stylishConfirm(
+            const confirmed = await confirmCharacterAction(
               `\u65B9\u6848\u300C${finalName}\u300D\u5DF2\u5B58\u5728\uFF0C\u662F\u5426\u8986\u76D6\uFF1F
 
 \u70B9\u51FB\u3010\u786E\u5B9A\u3011\u8986\u76D6\u539F\u65B9\u6848
 \u70B9\u51FB\u3010\u53D6\u6D88\u3011\u5C06\u53E6\u5B58\u4E3A\u65B0\u65B9\u6848`
             );
+        if (!characterStore.isCurrent(library)) return;
             if (!confirmed) {
               let counter = 1;
               let candidate = `${finalName} (\u5BFC\u5165)`;
@@ -33965,7 +32451,7 @@ function importInjectionTemplatePreset(container) {
         if (lastImportedId) {
           injTpl.currentPresetId = lastImportedId;
         }
-        saveSettingsDebounced18();
+        saveChatCharacters(getChatCharacters());
         updateInjectionTemplateUI(container);
         toastr.success(`\u6210\u529F\u5BFC\u5165 ${importedCount} \u4E2A\u6CE8\u5165\u6A21\u677F\u65B9\u6848`);
       } catch (err) {
@@ -33978,12 +32464,15 @@ function importInjectionTemplatePreset(container) {
   input.click();
 }
 function setupInjectionTemplateControls(container) {
-  updateInjectionTemplateUI(container);
   let $lastActive = container.find("#tpl_characterListTemplate");
   container.find(TEMPLATE_TEXTAREA_SELECTOR).off("focus.injTpl click.injTpl").on("focus.injTpl click.injTpl", function() {
     $lastActive = $(this);
   });
   container.find(TEMPLATE_TEXTAREA_SELECTOR).off("input.injTpl").on("input.injTpl", function() {
+    const data = getChatCharacters();
+    const templates = data.injectionTemplates;
+    templates.presets[templates.currentPresetId] = readTemplatesFromUI(container);
+    saveChatCharacters(data, true);
     renderInjectionTemplateLivePreview(container);
   });
   container.find(".var-tab-btn").off("click.injTpl").on("click.injTpl", function(e) {
@@ -34009,30 +32498,19 @@ function setupInjectionTemplateControls(container) {
     $lastActive.val(val.substring(0, start) + varTag + val.substring(end));
     el.focus();
     el.selectionStart = el.selectionEnd = start + varTag.length;
-    renderInjectionTemplateLivePreview(container);
-  });
-  container.find("#injection_template_refresh_preview").off("click.injTpl").on("click.injTpl", function() {
-    renderInjectionTemplateLivePreview(container);
+    $lastActive.trigger("input");
   });
   container.find("#injection_template_preset_id").off("change.injTpl").on("change.injTpl", function() {
-    ensureInjectionTemplatesInit();
-    extension_settings26[extensionName].injectionTemplates.currentPresetId = $(this).val();
-    saveSettingsDebounced18();
+    getChatCharacters().injectionTemplates.currentPresetId = $(this).val();
+    saveChatCharacters(getChatCharacters());
     updateInjectionTemplateUI(container);
   });
-  container.find("#injection_template_update").off("click.injTpl").on("click.injTpl", function() {
-    ensureInjectionTemplatesInit();
-    const injTpl = extension_settings26[extensionName].injectionTemplates;
-    const currentId = injTpl.currentPresetId || "\u9ED8\u8BA4\u65B9\u6848";
-    injTpl.presets[currentId] = readTemplatesFromUI(container);
-    saveSettingsDebounced18();
-    toastr.success(`\u65B9\u6848\u300C${currentId}\u300D\u5DF2\u4FDD\u5B58`);
-  });
   container.find("#injection_template_new").off("click.injTpl").on("click.injTpl", function() {
-    stylInput("\u8BF7\u8F93\u5165\u65B0\u7684\u63D0\u793A\u8BCD\u6CE8\u5165\u6A21\u677F\u65B9\u6848\u540D\u79F0").then((newName) => {
+    const library = getChatCharacters();
+    askCharacterName("\u8BF7\u8F93\u5165\u65B0\u7684\u63D0\u793A\u8BCD\u6CE8\u5165\u6A21\u677F\u65B9\u6848\u540D\u79F0").then((newName) => {
+      if (!characterStore.isCurrent(library)) return;
       if (!newName || !newName.trim()) return;
-      ensureInjectionTemplatesInit();
-      const injTpl = extension_settings26[extensionName].injectionTemplates;
+      const injTpl = getChatCharacters().injectionTemplates;
       const id = newName.trim();
       if (injTpl.presets[id]) {
         toastr.error(`\u65B9\u6848\u300C${id}\u300D\u5DF2\u5B58\u5728`);
@@ -34040,16 +32518,17 @@ function setupInjectionTemplateControls(container) {
       }
       injTpl.presets[id] = getSystemDefaultInjectionTemplates();
       injTpl.currentPresetId = id;
-      saveSettingsDebounced18();
+      saveChatCharacters(getChatCharacters());
       updateInjectionTemplateUI(container);
       toastr.success(`\u5DF2\u65B0\u5EFA\u65B9\u6848\u300C${id}\u300D`);
     });
   });
   container.find("#injection_template_save_as").off("click.injTpl").on("click.injTpl", function() {
-    stylInput("\u8BF7\u8F93\u5165\u53E6\u5B58\u4E3A\u7684\u65B0\u65B9\u6848\u540D\u79F0").then((newName) => {
+    const library = getChatCharacters();
+    askCharacterName("\u8BF7\u8F93\u5165\u53E6\u5B58\u4E3A\u7684\u65B0\u65B9\u6848\u540D\u79F0").then((newName) => {
+      if (!characterStore.isCurrent(library)) return;
       if (!newName || !newName.trim()) return;
-      ensureInjectionTemplatesInit();
-      const injTpl = extension_settings26[extensionName].injectionTemplates;
+      const injTpl = getChatCharacters().injectionTemplates;
       const id = newName.trim();
       if (injTpl.presets[id]) {
         toastr.error(`\u65B9\u6848\u300C${id}\u300D\u5DF2\u5B58\u5728`);
@@ -34057,20 +32536,21 @@ function setupInjectionTemplateControls(container) {
       }
       injTpl.presets[id] = readTemplatesFromUI(container);
       injTpl.currentPresetId = id;
-      saveSettingsDebounced18();
+      saveChatCharacters(getChatCharacters());
       updateInjectionTemplateUI(container);
       toastr.success(`\u5DF2\u53E6\u5B58\u4E3A\u65B9\u6848\u300C${id}\u300D`);
     });
   });
   container.find("#injection_template_rename").off("click.injTpl").on("click.injTpl", function() {
-    ensureInjectionTemplatesInit();
-    const injTpl = extension_settings26[extensionName].injectionTemplates;
+    const injTpl = getChatCharacters().injectionTemplates;
     const oldId = injTpl.currentPresetId || "\u9ED8\u8BA4\u65B9\u6848";
     if (SYSTEM_PRESET_IDS.includes(oldId)) {
       toastr.warning(`\u7CFB\u7EDF\u9884\u7F6E\u65B9\u6848\u300C${oldId}\u300D\u4E0D\u53EF\u91CD\u547D\u540D`);
       return;
     }
-    stylInput("\u8BF7\u8F93\u5165\u65B0\u7684\u65B9\u6848\u540D\u79F0", oldId).then((newName) => {
+    const library = getChatCharacters();
+    askCharacterName("\u8BF7\u8F93\u5165\u65B0\u7684\u65B9\u6848\u540D\u79F0", oldId).then((newName) => {
+      if (!characterStore.isCurrent(library)) return;
       if (!newName || !newName.trim()) return;
       const newId = newName.trim();
       if (newId === oldId) return;
@@ -34081,7 +32561,7 @@ function setupInjectionTemplateControls(container) {
       injTpl.presets[newId] = injTpl.presets[oldId];
       delete injTpl.presets[oldId];
       injTpl.currentPresetId = newId;
-      saveSettingsDebounced18();
+      saveChatCharacters(getChatCharacters());
       updateInjectionTemplateUI(container);
       toastr.success("\u65B9\u6848\u5DF2\u91CD\u547D\u540D");
     });
@@ -34096,31 +32576,33 @@ function setupInjectionTemplateControls(container) {
     importInjectionTemplatePreset(container);
   });
   container.find("#injection_template_reset").off("click.injTpl").on("click.injTpl", function() {
-    ensureInjectionTemplatesInit();
-    const injTpl = extension_settings26[extensionName].injectionTemplates;
+    const injTpl = getChatCharacters().injectionTemplates;
     const currentId = injTpl.currentPresetId || "\u9ED8\u8BA4\u65B9\u6848";
-    stylishConfirm(`\u662F\u5426\u786E\u5B9A\u628A\u65B9\u6848\u300C${currentId}\u300D\u6062\u590D\u4E3A\u9ED8\u8BA4\u5185\u5BB9`).then((confirmed) => {
+    const library = getChatCharacters();
+    confirmCharacterAction(`\u662F\u5426\u786E\u5B9A\u628A\u65B9\u6848\u300C${currentId}\u300D\u6062\u590D\u4E3A\u9ED8\u8BA4\u5185\u5BB9`).then((confirmed) => {
+      if (!characterStore.isCurrent(library)) return;
       if (!confirmed) return;
       const source = SYSTEM_INJECTION_TEMPLATES[currentId] || SYSTEM_INJECTION_TEMPLATES["\u9ED8\u8BA4\u65B9\u6848"];
       injTpl.presets[currentId] = { ...source };
-      saveSettingsDebounced18();
+      saveChatCharacters(getChatCharacters());
       updateInjectionTemplateUI(container);
       toastr.success(`\u65B9\u6848\u300C${currentId}\u300D\u5DF2\u6062\u590D\u9ED8\u8BA4\u5185\u5BB9`);
     });
   });
   container.find("#injection_template_delete").off("click.injTpl").on("click.injTpl", function() {
-    ensureInjectionTemplatesInit();
-    const injTpl = extension_settings26[extensionName].injectionTemplates;
+    const injTpl = getChatCharacters().injectionTemplates;
     const currentId = injTpl.currentPresetId || "\u9ED8\u8BA4\u65B9\u6848";
     if (SYSTEM_PRESET_IDS.includes(currentId)) {
       toastr.warning(`\u7CFB\u7EDF\u9884\u7F6E\u65B9\u6848\u300C${currentId}\u300D\u4E0D\u53EF\u5220\u9664`);
       return;
     }
-    stylishConfirm(`\u662F\u5426\u786E\u5B9A\u5220\u9664\u65B9\u6848\u300C${currentId}\u300D`).then((confirmed) => {
+    const library = getChatCharacters();
+    confirmCharacterAction(`\u662F\u5426\u786E\u5B9A\u5220\u9664\u65B9\u6848\u300C${currentId}\u300D`).then((confirmed) => {
+      if (!characterStore.isCurrent(library)) return;
       if (!confirmed) return;
       delete injTpl.presets[currentId];
       injTpl.currentPresetId = "\u9ED8\u8BA4\u65B9\u6848";
-      saveSettingsDebounced18();
+      saveChatCharacters(getChatCharacters());
       updateInjectionTemplateUI(container);
       toastr.success(`\u65B9\u6848\u300C${currentId}\u300D\u5DF2\u5220\u9664`);
     });
@@ -34369,7 +32851,7 @@ function getTriggeredCharacterName(character, triggerText) {
   return null;
 }
 function inspectCharacterListTrigger(triggerText) {
-  const settings3 = extension_settings27[extensionName] || {};
+  const settings3 = getChatCharacters() || {};
   const enablePresetId = settings3.characterEnablePresetId || "";
   const enablePreset = settings3.characterEnablePresets?.[enablePresetId];
   if (!enablePreset || !Array.isArray(enablePreset.characters)) {
@@ -34407,7 +32889,7 @@ function inspectCharacterListTrigger(triggerText) {
   };
 }
 function generateCharacterListText(triggerText = null) {
-  const settings3 = extension_settings27[extensionName];
+  const settings3 = getChatCharacters();
   const enablePresetId = settings3.characterEnablePresetId;
   const enablePreset = settings3.characterEnablePresets?.[enablePresetId];
   if (!enablePreset || !Array.isArray(enablePreset.characters) || enablePreset.characters.length === 0) {
@@ -34432,10 +32914,7 @@ function generateCharacterListText(triggerText = null) {
     );
     normalizeCharacterPreset(character);
     const photoMedia = character.photoMedia || [];
-    const legacyImageIds = character.photoImageIds || [];
-    const fallbackIndex = Number.isInteger(character.selectedPhotoIndex) ? character.selectedPhotoIndex : 0;
-    const photoFallbackId = character.selectedPhotoId || legacyImageIds[fallbackIndex] || photoMedia[fallbackIndex]?.id || null;
-    const finalImageId = entry.imageFileId || photoFallbackId;
+    const finalImageId = entry.imageFileId || character.selectedPhotoId;
     const finalImageDesc = entry.imageDescription || photoMedia.find((m) => m.id === finalImageId)?.description || "";
     const audioMedia = character.audioMedia || [];
     const audioFallbackId = character.selectedAudioId || audioMedia[0]?.id || null;
@@ -34458,7 +32937,7 @@ function generateCharacterListText(triggerText = null) {
   return characterList.length > 0 ? characterList.join("\n\n") : "\uFF08\u6682\u65E0\u88AB\u89E6\u53D1\u7684\u89D2\u8272\uFF09";
 }
 function generateOutfitEnableListText() {
-  const settings3 = extension_settings27[extensionName];
+  const settings3 = getChatCharacters();
   const enablePresetId = settings3.outfitEnablePresetId;
   const enablePreset = settings3.outfitEnablePresets?.[enablePresetId];
   if (!enablePreset || !Array.isArray(enablePreset.outfits) || enablePreset.outfits.length === 0) {
@@ -34480,7 +32959,7 @@ function generateOutfitEnableListText() {
   return outfitList.join("\n\n");
 }
 function generateCommonCharacterListText() {
-  const settings3 = extension_settings27[extensionName];
+  const settings3 = getChatCharacters();
   const enablePresetId = settings3.characterCommonPresetId;
   const enablePreset = settings3.characterCommonPresets?.[enablePresetId];
   if (!enablePreset || !Array.isArray(enablePreset.characters) || enablePreset.characters.length === 0) {
@@ -34502,9 +32981,8 @@ function generateCommonCharacterListText() {
   }
   return characterList.join("\n");
 }
-async function getEnabledCharacterImages(triggerText = null) {
+async function getEnabledCharacterImages(triggerText = null, settings3 = getChatCharacters()) {
   const { getConfigImage: getConfigImage2 } = await Promise.resolve().then(() => (init_configDatabase(), configDatabase_exports));
-  const settings3 = extension_settings27[extensionName];
   const enablePresetId = settings3.characterEnablePresetId;
   const enablePreset = settings3.characterEnablePresets?.[enablePresetId];
   if (!enablePreset || !Array.isArray(enablePreset.characters) || enablePreset.characters.length === 0) {
@@ -34524,10 +33002,7 @@ async function getEnabledCharacterImages(triggerText = null) {
     }
     normalizeCharacterPreset(character);
     const media = character.photoMedia || [];
-    const legacyImageIds = character.photoImageIds || [];
-    const fallbackIndex = Number.isInteger(character.selectedPhotoIndex) ? character.selectedPhotoIndex : 0;
-    const fallbackId = character.selectedPhotoId || legacyImageIds[fallbackIndex] || media[fallbackIndex]?.id || null;
-    const selectedImageId = entry.imageFileId || fallbackId;
+    const selectedImageId = entry.imageFileId || character.selectedPhotoId;
     if (entry.imageFileId && !media.some((item) => item.id === entry.imageFileId)) {
       console.error(`[WorldBook] Invalid image reference ${entry.imageFileId} for character ${charId}`);
       continue;
@@ -34581,9 +33056,8 @@ async function getEnabledCharacterImages(triggerText = null) {
   }
   return collectedImages;
 }
-async function getEnabledOutfitImages() {
+async function getEnabledOutfitImages(settings3 = getChatCharacters()) {
   const { getConfigImage: getConfigImage2 } = await Promise.resolve().then(() => (init_configDatabase(), configDatabase_exports));
-  const settings3 = extension_settings27[extensionName];
   const enablePresetId = settings3.outfitEnablePresetId;
   const enablePreset = settings3.outfitEnablePresets?.[enablePresetId];
   if (!enablePreset || !Array.isArray(enablePreset.outfits) || enablePreset.outfits.length === 0) {
@@ -34618,9 +33092,8 @@ async function getEnabledOutfitImages() {
   }
   return collectedImages;
 }
-async function getCommonCharacterImages() {
+async function getCommonCharacterImages(settings3 = getChatCharacters()) {
   const { getConfigImage: getConfigImage2 } = await Promise.resolve().then(() => (init_configDatabase(), configDatabase_exports));
-  const settings3 = extension_settings27[extensionName];
   const enablePresetId = settings3.characterCommonPresetId;
   const enablePreset = settings3.characterCommonPresets?.[enablePresetId];
   if (!enablePreset || !Array.isArray(enablePreset.characters) || enablePreset.characters.length === 0) {
@@ -34633,16 +33106,13 @@ async function getCommonCharacterImages() {
     if (!character) continue;
     if (!character.sendPhoto) continue;
     normalizeCharacterPreset(character);
-    const media = character.photoMedia || [];
-    const imageIds = character.photoImageIds || [];
-    const fallbackIndex = Number.isInteger(character.selectedPhotoIndex) ? character.selectedPhotoIndex : 0;
-    const selectedImageId = character.selectedPhotoId || imageIds[fallbackIndex] || media[fallbackIndex]?.id || media.at(-1)?.id || null;
+    const selectedImageId = character.selectedPhotoId;
     if (selectedImageId) {
       try {
         const imageData = await getConfigImage2(selectedImageId);
         if (imageData) {
           const label = character.nameCN || character.nameEN?.split("|")[0] || charId;
-          const description = media.find((item) => item.id === selectedImageId)?.description || "";
+          const description = character.photoMedia.find((item) => item.id === selectedImageId)?.description || "";
           collectedImages.push({
             base64: imageData,
             name: `${label} \u7684\u53C2\u8003\u56FE\u7247`,
@@ -34657,45 +33127,23 @@ async function getCommonCharacterImages() {
   return collectedImages;
 }
 function setupWorldBookEventListener() {
-  eventSource13.on(event_types2.WORLDINFO_ENTRIES_LOADED, (data) => {
-    const settings3 = extension_settings27[extensionName];
-    const characterListText = generateCharacterListText();
-    const outfitEnableListText = generateOutfitEnableListText();
-    const commonCharacterListText = generateCommonCharacterListText();
-    console.log("[WorldBook] Character list text:", characterListText);
-    console.log("[WorldBook] Outfit enable list text:", outfitEnableListText);
-    console.log("[WorldBook] Common character list text:", commonCharacterListText);
-    if (data && Array.isArray(data.globalLore)) {
-      for (const entry of data.globalLore) {
-        if (entry.content && typeof entry.content === "string") {
-          if (entry.content.includes("{{\u89D2\u8272\u542F\u7528\u5217\u8868}}")) {
-            entry.content = entry.content.replace(/\{\{角色启用列表\}\}/g, characterListText);
-          }
-          if (entry.content.includes("{{\u901A\u7528\u670D\u88C5\u542F\u7528\u5217\u8868}}")) {
-            entry.content = entry.content.replace(/\{\{通用服装启用列表\}\}/g, outfitEnableListText);
-          }
-          if (entry.content.includes("{{\u901A\u7528\u89D2\u8272\u542F\u7528\u5217\u8868}}")) {
-            entry.content = entry.content.replace(/\{\{通用角色启用列表\}\}/g, commonCharacterListText);
-          }
-        }
-      }
+  eventSource13.on(event_types2.WORLDINFO_ENTRIES_LOADED, data => {
+    const values = {};
+    const renderers = {
+      "角色启用列表": generateCharacterListText,
+      "通用角色启用列表": generateCommonCharacterListText,
+      "通用服装启用列表": generateOutfitEnableListText
+    };
+    for (const source of ["globalLore", "characterLore", "chatLore", "personaLore"]) {
+      const entries = data?.[source];
+      if (!Array.isArray(entries)) continue;
+      entries.forEach((entry, index) => {
+        if (typeof entry?.content !== "string" || !entry.content.includes("启用列表}}")) return;
+        const content = entry.content.replace(/\{\{(角色启用列表|通用角色启用列表|通用服装启用列表)\}\}/g,
+          (_, key) => values[key] ??= renderers[key]());
+        if (content !== entry.content) entries[index] = { ...entry, content };
+      });
     }
-    if (data && Array.isArray(data.charLore)) {
-      for (const entry of data.charLore) {
-        if (entry.content && typeof entry.content === "string") {
-          if (entry.content.includes("{{\u89D2\u8272\u542F\u7528\u5217\u8868}}")) {
-            entry.content = entry.content.replace(/\{\{角色启用列表\}\}/g, characterListText);
-          }
-          if (entry.content.includes("{{\u901A\u7528\u670D\u88C5\u542F\u7528\u5217\u8868}}")) {
-            entry.content = entry.content.replace(/\{\{通用服装启用列表\}\}/g, outfitEnableListText);
-          }
-          if (entry.content.includes("{{\u901A\u7528\u89D2\u8272\u542F\u7528\u5217\u8868}}")) {
-            entry.content = entry.content.replace(/\{\{通用角色启用列表\}\}/g, commonCharacterListText);
-          }
-        }
-      }
-    }
-    console.log("[WorldBook] Processed globalLore and charLore entries", JSON.stringify(data));
   });
 }
 var init_worldbook = __esm({
@@ -34703,7 +33151,6 @@ var init_worldbook = __esm({
     init_config();
     init_ui_common();
     init_injectionTemplates();
-    init_character_config();
   }
 });
 
@@ -34947,7 +33394,7 @@ function extractCharacterAndOutfitTags(message) {
   };
 }
 function getCurrentCharacterPreset() {
-  const settings3 = extension_settings28[extensionName];
+  const settings3 = getChatCharacters();
   const presetId = settings3.characterPresetId;
   if (!presetId || !settings3.characterPresets[presetId]) {
     return null;
@@ -34994,7 +33441,7 @@ async function handleCharacterPromptModify(userRequirement, userImages = []) {
   toastr.info("[characterPromptModify] \u6B63\u5728\u5904\u7406\u89D2\u8272\u63D0\u793A\u8BCD\u4FEE\u6539\u8BF7\u6C42...");
   try {
     const context = getContext8();
-    const settings3 = extension_settings28[extensionName];
+    const settings3 = getChatCharacters();
     const currentPreset = getCurrentCharacterPreset();
     if (!currentPreset) {
       toastr.error("\u8BF7\u5148\u9009\u62E9\u4E00\u4E2A\u89D2\u8272\u9884\u8BBE");
@@ -35058,6 +33505,7 @@ async function handleCharacterPromptModify(userRequirement, userImages = []) {
     }
     updateCombinedPrompt(prompt2, diagnosticText);
     const llmOutput = await LLM_CHAR_MODIFY(prompt2, { timeoutMs: 6e5 });
+    if (!characterStore.isCurrent(settings3)) return;
     console.log("[characterPromptModify] LLM output:", llmOutput);
     if (!llmOutput) {
       toastr.error("LLM \u8FD4\u56DE\u7ED3\u679C\u4E3A\u7A7A");
@@ -35074,6 +33522,7 @@ async function handleCharacterPromptModify(userRequirement, userImages = []) {
     if (extracted.characters.length > 0) {
       const newCharData = extracted.characters[0];
       await updateCharacterPresetFromLLM(currentPreset.id, newCharData);
+      if (!characterStore.isCurrent(settings3)) return;
     }
     const allOutfits = [...extracted.outfits];
     for (const char of extracted.characters) {
@@ -35091,7 +33540,7 @@ async function handleCharacterPromptModify(userRequirement, userImages = []) {
   }
 }
 async function updateCharacterPresetFromLLM(presetId, newData) {
-  const settings3 = extension_settings28[extensionName];
+  const settings3 = getChatCharacters();
   const preset = settings3.characterPresets[presetId];
   if (!preset) {
     toastr.error("\u627E\u4E0D\u5230\u6307\u5B9A\u7684\u89D2\u8272\u9884\u8BBE");
@@ -35123,7 +33572,8 @@ async function updateCharacterPresetFromLLM(presetId, newData) {
     return;
   }
   const message = `\u68C0\u6D4B\u5230\u89D2\u8272 "${presetId}" \u6709 ${changesCount} \u9879\u66F4\u6539,\u662F\u5426\u5E94\u7528?`;
-  const confirmed = await stylishConfirm(message);
+  const confirmed = await confirmCharacterAction(message);
+  if (!characterStore.isCurrent(settings3)) return;
   if (!confirmed) {
     toastr.info("\u5DF2\u53D6\u6D88\u66F4\u65B0");
     return;
@@ -35133,18 +33583,12 @@ async function updateCharacterPresetFromLLM(presetId, newData) {
       preset[field] = newData[field];
     }
   }
-  saveSettingsDebounced20();
-  const characterTab = $("#st-chatu8-tab-character");
-  if (characterTab.length) {
-    refreshCharacterSettings(characterTab);
-  }
-  updateFormFields(newData);
+  saveChatCharacters(settings3);
+  refreshCharacterSettings();
   console.log(`[characterPromptModify] \u5DF2\u66F4\u65B0\u89D2\u8272\u9884\u8BBE "${presetId}"`);
 }
 async function updateOutfitPresetsFromLLM(outfitsData) {
-  const settings3 = extension_settings28[extensionName];
-  const stContext = getContext8();
-  const cardPrefix = stContext?.name2 ? `[${stContext.name2}]` : "";
+  const settings3 = getChatCharacters();
   const outfitFieldLabels = {
     "nameCN": "\u4E2D\u6587\u540D\u79F0",
     "nameEN": "\u82F1\u6587\u540D\u79F0",
@@ -35157,7 +33601,7 @@ async function updateOutfitPresetsFromLLM(outfitsData) {
   for (const outfitData of outfitsData) {
     const rawOutfitName = outfitData.nameCN;
     if (!rawOutfitName) continue;
-    const outfitName = cardPrefix ? `${cardPrefix}${rawOutfitName}` : rawOutfitName;
+    const outfitName = rawOutfitName;
     const existingOutfit = settings3.outfitPresets?.[outfitName];
     if (existingOutfit) {
       let changesCount = 0;
@@ -35171,7 +33615,8 @@ async function updateOutfitPresetsFromLLM(outfitsData) {
         continue;
       }
       const message = `\u68C0\u6D4B\u5230\u670D\u88C5 "${outfitName}" \u6709 ${changesCount} \u9879\u66F4\u6539,\u662F\u5426\u5E94\u7528?`;
-      const confirmed = await stylishConfirm(message);
+      const confirmed = await confirmCharacterAction(message);
+      if (!characterStore.isCurrent(settings3)) return;
       if (!confirmed) {
         continue;
       }
@@ -35183,7 +33628,8 @@ async function updateOutfitPresetsFromLLM(outfitsData) {
       console.log(`[characterPromptModify] \u5DF2\u66F4\u65B0\u670D\u88C5\u9884\u8BBE "${outfitName}"`);
     } else {
       const message = `\u68C0\u6D4B\u5230\u65B0\u670D\u88C5 "${outfitName}",\u662F\u5426\u5F55\u5165?`;
-      const confirmed = await stylishConfirm(message);
+      const confirmed = await confirmCharacterAction(message);
+      if (!characterStore.isCurrent(settings3)) return;
       if (!confirmed) {
         continue;
       }
@@ -35223,23 +33669,11 @@ async function updateOutfitPresetsFromLLM(outfitsData) {
       }
     }
   }
-  saveSettingsDebounced20();
+  saveChatCharacters(settings3);
   const characterTab = $("#st-chatu8-tab-character");
   if (characterTab.length) {
     refreshCharacterSettings(characterTab);
   }
-}
-function updateFormFields(data) {
-  const fields = ["nameCN", "nameEN", "characterTraits", "facialFeatures", "facialFeaturesBack", "upperBodySFW", "upperBodySFWBack", "fullBodySFW", "fullBodySFWBack", "upperBodyNSFW", "upperBodyNSFWBack", "fullBodyNSFW", "fullBodyNSFWBack"];
-  fields.forEach((field) => {
-    if (data[field]) {
-      const element = document.getElementById(`char_${field}`);
-      if (element) {
-        element.value = data[field];
-        $(element).trigger("input");
-      }
-    }
-  });
 }
 var init_characterPromptModify = __esm({
   "utils/characterPromptModify.js"() {
@@ -35299,17 +33733,6 @@ function LLM_CHAR_DISPLAY(prompt2, options = {}) {
     }, timeoutMs);
   });
 }
-function getCurrentCharacterPreset2() {
-  const settings3 = extension_settings29[extensionName];
-  const presetId = settings3.characterPresetId;
-  if (!presetId || !settings3.characterPresets[presetId]) {
-    return null;
-  }
-  return {
-    id: presetId,
-    data: settings3.characterPresets[presetId]
-  };
-}
 function buildCharacterText2(preset) {
   const data = preset.data;
   let text = "<\u4EBA\u7269>\n";
@@ -35343,7 +33766,7 @@ function buildCharacterText2(preset) {
   return text;
 }
 function buildOutfitsText(preset) {
-  const settings3 = extension_settings29[extensionName];
+  const settings3 = getChatCharacters();
   const outfitNames = preset.data.outfits || [];
   if (outfitNames.length === 0) {
     return "<\u670D\u88C5\u5217\u8868>\n(\u65E0\u670D\u88C5)\n</\u670D\u88C5\u5217\u8868>";
@@ -35638,9 +34061,10 @@ function showUserRequirementPopup2() {
     setTimeout(() => textarea.focus(), 100);
     const closeModal = (result) => {
       if (fileInput) fileInput.remove();
-      parent.removeChild(backdrop);
+      backdrop.remove();
       resolve(result);
     };
+    bindCharacterDialog(backdrop, () => closeModal(null));
     cancelButton.addEventListener("click", () => closeModal(null));
     confirmButton.addEventListener("click", () => {
       const userRequirement = textarea.value.trim();
@@ -35698,9 +34122,10 @@ function showResultConfirmPopup2(generatedPrompt) {
     backdrop.appendChild(modal);
     parent.appendChild(backdrop);
     const closeModal = (result, editedPrompt = null) => {
-      parent.removeChild(backdrop);
+      backdrop.remove();
       resolve({ confirmed: result, prompt: editedPrompt || generatedPrompt });
     };
+    bindCharacterDialog(backdrop, () => closeModal(null));
     cancelButton.addEventListener("click", () => closeModal(false));
     confirmButton.addEventListener("click", () => {
       closeModal(true, promptDisplay.value.trim());
@@ -35711,8 +34136,8 @@ async function handleImagePromptGenerate(userRequirement, userImages = []) {
   console.log("[imagePromptGen] Starting image prompt generation...");
   toastr.info("\u6B63\u5728\u751F\u6210\u56FE\u7247\u63D0\u793A\u8BCD...");
   try {
-    const settings3 = extension_settings29[extensionName];
-    const currentPreset = getCurrentCharacterPreset2();
+    const settings3 = getChatCharacters();
+    const currentPreset = getCurrentCharacterPreset();
     if (!currentPreset) {
       toastr.error("\u8BF7\u5148\u9009\u62E9\u4E00\u4E2A\u89D2\u8272\u9884\u8BBE");
       return;
@@ -35752,6 +34177,7 @@ async function handleImagePromptGenerate(userRequirement, userImages = []) {
     }
     updateCombinedPrompt(prompt2, diagnosticText);
     const llmOutput = await LLM_CHAR_DISPLAY(prompt2, { timeoutMs: 6e5 });
+    if (!characterStore.isCurrent(settings3)) return;
     console.log("[imagePromptGen] LLM output:", llmOutput);
     if (!llmOutput) {
       toastr.error("LLM \u8FD4\u56DE\u7ED3\u679C\u4E3A\u7A7A");
@@ -35766,6 +34192,7 @@ async function handleImagePromptGenerate(userRequirement, userImages = []) {
     }
     console.log("[imagePromptGen] Extracted prompt:", extractedPrompt);
     const result = await showResultConfirmPopup2(extractedPrompt);
+    if (!characterStore.isCurrent(settings3)) return;
     if (!result.confirmed) {
       toastr.info("\u5DF2\u53D6\u6D88\u4FDD\u5B58");
       return;
@@ -35773,7 +34200,7 @@ async function handleImagePromptGenerate(userRequirement, userImages = []) {
     const preset = settings3.characterPresets[currentPreset.id];
     if (preset) {
       preset.photoPrompt = result.prompt;
-      saveSettingsDebounced21();
+      saveChatCharacters(settings3);
       const photoPromptElement = document.getElementById("char_photo_prompt");
       if (photoPromptElement) {
         photoPromptElement.value = result.prompt;
@@ -35808,21 +34235,7 @@ var init_imagePromptGen = __esm({
 
 
 function setupCharacterControls(container) {
-  const settings3 = extension_settings30[extensionName];
-  loadCharacterPresetList();
-  container.find("#character_preset_id").on("change", loadCharacterPreset);
-  container.find("#character_new").on("click", createNewCharacterPreset);
-  container.find("#character_rename").on("click", renameCharacterPreset);
-  container.find("#character_update").on("click", updateCharacterPreset);
-  container.find("#character_save_as").on("click", saveCharacterPresetAs);
-  container.find("#character_export").on("click", exportCharacterPreset);
-  container.find("#character_export_all").on("click", exportAllCharacterPresets);
-  container.find("#character_import").on("click", importCharacterPreset);
-  container.find("#character_delete").on("click", deleteCharacterPreset);
-  container.find("#character_visual_select").on("click", handleCharacterVisualSelect);
-  container.find("#char_outfit_check").on("click", checkCharacterOutfitList);
-  container.find("#char_outfit_add").on("click", addOutfitFromSelector);
-  container.find("#char_outfit_refresh").on("click", loadCharacterOutfitSelector);
+  container.find("#character_visual_select").on("click", () => showCharacterGallery("character"));
   container.find("#char_translate").on("click", translateCharacterFields);
   container.find("#char_photo_prompt_translate").on("click", translatePhotoPrompt);
   container.find("#char_clear_details").on("click", clearCharacterDetailParameters);
@@ -35834,127 +34247,40 @@ function setupCharacterControls(container) {
     document.getElementById("char_photo_upload_input")?.click();
   });
   container.find("#char_photo_upload_input").on("change", handleCharacterPhotoUpload);
-  container.find("#char_extra_media_toggle").on("click", function() {
-    const extraContainer = document.getElementById("char_extra_media_container");
-    const icon = this.querySelector("i");
-    if (!extraContainer) return;
-    const isHidden = window.getComputedStyle(extraContainer).display === "none";
-    if (isHidden) {
-      extraContainer.style.display = "flex";
-      if (icon) {
-        icon.className = "fa-solid fa-minus";
-      }
-      this.title = "\u6536\u8D77\u8BF4\u660E\u53CA\u97F3\u9891\u8BBE\u7F6E";
-    } else {
-      extraContainer.style.display = "none";
-      if (icon) {
-        icon.className = "fa-solid fa-plus";
-      }
-      this.title = "\u5C55\u5F00\u8BF4\u660E\u53CA\u97F3\u9891\u8BBE\u7F6E";
-    }
-  });
   container.find("#char_photo_description").on("input", function() {
-    const settings4 = extension_settings30[extensionName];
+    const settings4 = getChatCharacters();
     const preset = settings4.characterPresets?.[settings4.characterPresetId];
     if (!preset) return;
     normalizeCharacterPreset(preset);
     const media = preset.photoMedia.find((item) => item.id === preset.selectedPhotoId);
     if (media) {
       media.description = this.value;
-      saveSettingsDebounced22();
+      saveChatCharacters(settings4, true);
     }
   });
   container.find("#char_audio_description").on("input", function() {
-    const settings4 = extension_settings30[extensionName];
+    const settings4 = getChatCharacters();
     const preset = settings4.characterPresets?.[settings4.characterPresetId];
     if (!preset) return;
     normalizeCharacterPreset(preset);
     const media = preset.audioMedia.find((item) => item.id === preset.selectedAudioId);
     if (media) {
       media.description = this.value;
-      saveSettingsDebounced22();
+      saveChatCharacters(settings4, true);
     }
   });
   container.find("#char_audio_upload").on("click", () => document.getElementById("char_audio_upload_input")?.click());
   container.find("#char_audio_upload_input").on("change", handleCharacterAudioUpload);
-  container.find("#char_send_audio").on("change", function() {
-    const preset = extension_settings30[extensionName].characterPresets?.[extension_settings30[extensionName].characterPresetId];
-    if (preset) {
-      preset.sendAudio = this.checked;
-      saveSettingsDebounced22();
-    }
-  });
-  container.find("#char_send_photo").on("change", function() {
-    const settings4 = extension_settings30[extensionName];
-    const presetId = settings4.characterPresetId;
-    if (presetId && settings4.characterPresets[presetId]) {
-      settings4.characterPresets[presetId].sendPhoto = this.checked;
-      saveSettingsDebounced22();
-      console.log("[characterPreset] \u5DF2\u4FDD\u5B58\u89D2\u8272\u53D1\u9001\u56FE\u7247\u8BBE\u7F6E:", this.checked);
-    }
-  });
-  bindCharacterFieldListeners();
-  loadCharacterPreset();
-}
-function loadCharacterPresetList() {
-  const settings3 = extension_settings30[extensionName];
-  const select = document.getElementById("character_preset_id");
-  if (!select) return;
-  select.innerHTML = "";
-  const sortedPresetNames = Object.keys(settings3.characterPresets).sort(
-    (a, b) => a.localeCompare(b, "zh-CN", { sensitivity: "base" })
-  );
-  for (const presetName of sortedPresetNames) {
-    const option = document.createElement("option");
-    option.value = presetName;
-    option.textContent = presetName;
-    select.add(option);
-  }
-  select.value = settings3.characterPresetId;
-}
-function loadCharacterPreset() {
-  const settings3 = extension_settings30[extensionName];
-  const select = document.getElementById("character_preset_id");
-  if (!select) return;
-  const newPresetId = select.value;
-  const currentPresetId = settings3.characterPresetId;
-  if (currentPresetId && currentPresetId !== newPresetId) {
-    const currentPreset = settings3.characterPresets[currentPresetId] || {};
-    let isDirty = false;
-    for (const field of CHARACTER_FIELDS) {
-      const element = document.getElementById(`char_${field}`);
-      if (element && element.value !== (currentPreset[field] || "")) {
-        isDirty = true;
-        break;
-      }
-    }
-    if (isDirty) {
-      stylishConfirm("\u60A8\u6709\u672A\u4FDD\u5B58\u7684\u89D2\u8272\u6570\u636E\u3002\u8981\u653E\u5F03\u8FD9\u4E9B\u66F4\u6539\u5E76\u5207\u6362\u9884\u8BBE\u5417\uFF1F").then((confirmed) => {
-        if (confirmed) {
-          settings3.characterPresetId = newPresetId;
-          loadCharacterPresetData(newPresetId);
-          saveSettingsDebounced22();
-        } else {
-          select.value = currentPresetId;
-        }
-      });
-      return;
-    }
-  }
-  settings3.characterPresetId = newPresetId;
-  loadCharacterPresetData(newPresetId);
-  saveSettingsDebounced22();
+  bindPresetFields("character", "char", CHARACTER_FIELDS, debouncedUpdateTokenCounts);
 }
 function loadCharacterPresetData(presetId) {
-  const settings3 = extension_settings30[extensionName];
+  const settings3 = getChatCharacters();
   const preset = settings3.characterPresets[presetId];
   if (!preset) return;
   CHARACTER_FIELDS.forEach((field) => {
     const element = document.getElementById(`char_${field}`);
     if (element) {
       element.value = preset[field] || "";
-      const warning = element.closest(".st-chatu8-field-col")?.querySelector(".st-chatu8-unsaved-warning");
-      if (warning) $(warning).hide();
     }
   });
   const outfitListElement = document.getElementById("char_outfit_list");
@@ -35967,539 +34293,10 @@ function loadCharacterPresetData(presetId) {
   if (sendAudioElement) sendAudioElement.checked = preset.sendAudio === true;
   loadCharacterPhoto(preset);
   loadCharacterAudio(preset);
-  loadCharacterOutfitSelector();
   debouncedUpdateTokenCounts();
 }
-function updateCharacterPreset() {
-  const settings3 = extension_settings30[extensionName];
-  const presetId = settings3.characterPresetId;
-  if (!presetId || !settings3.characterPresets[presetId]) {
-    toastr.warning('\u6CA1\u6709\u6D3B\u52A8\u7684\u89D2\u8272\u9884\u8BBE\u53EF\u4FDD\u5B58\u3002\u8BF7\u5148"\u53E6\u5B58\u4E3A"\u4E00\u4E2A\u65B0\u9884\u8BBE\u3002');
-    return;
-  }
-  saveCurrentCharacterData(presetId);
-  CHARACTER_FIELDS.forEach((field) => {
-    const element = document.getElementById(`char_${field}`);
-    if (element) {
-      const warning = element.closest(".st-chatu8-field-col")?.querySelector(".st-chatu8-unsaved-warning");
-      if (warning) $(warning).hide();
-    }
-  });
-  toastr.success(`\u89D2\u8272\u9884\u8BBE "${presetId}" \u5DF2\u4FDD\u5B58`);
-}
-function saveCharacterPresetAs() {
-  const stContext = getContext9();
-  const cardPrefix = stContext?.name2 ? `[${stContext.name2}]` : "";
-  const defaultName = cardPrefix || "";
-  stylInput("\u8BF7\u8F93\u5165\u65B0\u89D2\u8272\u9884\u8BBE\u7684\u540D\u79F0", defaultName).then((result) => {
-    if (result && result.trim() !== "") {
-      const settings3 = extension_settings30[extensionName];
-      saveCurrentCharacterData(result);
-      settings3.characterPresetId = result;
-      loadCharacterPresetList();
-      alert(`\u89D2\u8272\u9884\u8BBE "${result}" \u5DF2\u4FDD\u5B58\u3002`);
-    }
-  });
-}
-function createNewCharacterPreset() {
-  const stContext = getContext9();
-  const cardPrefix = stContext?.name2 ? `[${stContext.name2}]` : "";
-  const defaultName = cardPrefix || "";
-  stylInput("\u8BF7\u8F93\u5165\u65B0\u89D2\u8272\u9884\u8BBE\u7684\u540D\u79F0", defaultName).then((result) => {
-    if (result && result.trim() !== "") {
-      const settings3 = extension_settings30[extensionName];
-      if (settings3.characterPresets[result]) {
-        alert(`\u89D2\u8272\u9884\u8BBE "${result}" \u5DF2\u5B58\u5728\uFF0C\u8BF7\u4F7F\u7528\u5176\u4ED6\u540D\u79F0\u3002`);
-        return;
-      }
-      const emptyPreset = {};
-      CHARACTER_FIELDS.forEach((field) => {
-        emptyPreset[field] = "";
-      });
-      emptyPreset.outfits = [];
-      emptyPreset.photoMedia = [];
-      emptyPreset.audioMedia = [];
-      emptyPreset.selectedPhotoId = null;
-      emptyPreset.selectedAudioId = null;
-      emptyPreset.photoImageIds = [];
-      emptyPreset.photoPrompt = "";
-      emptyPreset.sendPhoto = false;
-      emptyPreset.sendAudio = false;
-      emptyPreset.generationContext = "";
-      emptyPreset.generationWorldBook = "";
-      emptyPreset.generationVariables = {};
-      settings3.characterPresets[result] = emptyPreset;
-      settings3.characterPresetId = result;
-      saveSettingsDebounced22();
-      loadCharacterPresetList();
-      loadCharacterPresetData(result);
-      toastr.success(`\u7A7A\u767D\u89D2\u8272\u9884\u8BBE "${result}" \u5DF2\u521B\u5EFA\u3002`);
-    }
-  });
-}
-function renameCharacterPreset() {
-  const settings3 = extension_settings30[extensionName];
-  const currentName = settings3.characterPresetId;
-  if (!currentName || !settings3.characterPresets[currentName]) {
-    alert("\u6CA1\u6709\u6D3B\u52A8\u7684\u89D2\u8272\u9884\u8BBE\u53EF\u91CD\u547D\u540D\u3002");
-    return;
-  }
-  if (currentName === "\u9ED8\u8BA4\u89D2\u8272") {
-    alert("\u9ED8\u8BA4\u9884\u8BBE\u4E0D\u80FD\u91CD\u547D\u540D\u3002");
-    return;
-  }
-  stylInput("\u8BF7\u8F93\u5165\u65B0\u7684\u89D2\u8272\u9884\u8BBE\u540D\u79F0", currentName).then((newName) => {
-    if (newName && newName.trim() !== "" && newName !== currentName) {
-      if (settings3.characterPresets[newName]) {
-        alert("\u8BE5\u540D\u79F0\u5DF2\u5B58\u5728\uFF0C\u8BF7\u6362\u4E00\u4E2A\u540D\u79F0\u3002");
-        return;
-      }
-      settings3.characterPresets[newName] = settings3.characterPresets[currentName];
-      delete settings3.characterPresets[currentName];
-      settings3.characterPresetId = newName;
-      for (const enablePreset of Object.values(settings3.characterEnablePresets || {})) {
-        if (!Array.isArray(enablePreset.characters)) continue;
-        enablePreset.characters = enablePreset.characters.map((entry) => {
-          if (typeof entry === "string") {
-            return entry === currentName ? newName : entry;
-          }
-          return entry?.characterPresetName === currentName ? { ...entry, characterPresetName: newName } : entry;
-        });
-      }
-      for (const commonPreset of Object.values(settings3.characterCommonPresets || {})) {
-        if (!Array.isArray(commonPreset.characters)) continue;
-        commonPreset.characters = commonPreset.characters.map(
-          (entry) => entry === currentName ? newName : entry
-        );
-      }
-      saveSettingsDebounced22();
-      loadCharacterPresetList();
-      try {
-        if (typeof window.loadSilterTavernChatu8Settings === "function") {
-          window.loadSilterTavernChatu8Settings();
-        }
-      } catch (error) {
-        console.warn("Failed to refresh UI after renaming preset:", error);
-      }
-      toastr.success(`\u89D2\u8272\u9884\u8BBE\u5DF2\u91CD\u547D\u540D\u4E3A "${newName}"`);
-    }
-  });
-}
-function saveCurrentCharacterData(presetId) {
-  const settings3 = extension_settings30[extensionName];
-  const preset = {};
-  CHARACTER_FIELDS.forEach((field) => {
-    const element = document.getElementById(`char_${field}`);
-    if (element) {
-      preset[field] = element.value || "";
-    }
-  });
-  const outfitListElement = document.getElementById("char_outfit_list");
-  if (outfitListElement) {
-    preset.outfits = outfitListElement.value.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
-  } else {
-    preset.outfits = [];
-  }
-  const photoPromptElement = document.getElementById("char_photo_prompt");
-  if (photoPromptElement) {
-    preset.photoPrompt = photoPromptElement.value || "";
-  }
-  const sendPhotoElement = document.getElementById("char_send_photo");
-  if (sendPhotoElement) {
-    preset.sendPhoto = sendPhotoElement.checked;
-  }
-  const sendAudioElement = document.getElementById("char_send_audio");
-  if (sendAudioElement) {
-    preset.sendAudio = sendAudioElement.checked;
-  }
-  const existingPreset = settings3.characterPresets[presetId] || {};
-  normalizeCharacterPreset(existingPreset);
-  preset.photoMedia = existingPreset.photoMedia || [];
-  preset.audioMedia = existingPreset.audioMedia || [];
-  preset.selectedPhotoId = existingPreset.selectedPhotoId || null;
-  preset.selectedAudioId = existingPreset.selectedAudioId || null;
-  preset.photoImageIds = existingPreset.photoImageIds || [];
-  preset.selectedPhotoIndex = existingPreset.selectedPhotoIndex || 0;
-  const photoDescription = document.getElementById("char_photo_description");
-  const selectedPhoto = preset.photoMedia.find((item) => item.id === preset.selectedPhotoId);
-  if (selectedPhoto && photoDescription) selectedPhoto.description = photoDescription.value || "";
-  const audioDescription = document.getElementById("char_audio_description");
-  const selectedAudio = preset.audioMedia.find((item) => item.id === preset.selectedAudioId);
-  if (selectedAudio && audioDescription) selectedAudio.description = audioDescription.value || "";
-  preset.generationContext = existingPreset.generationContext || "";
-  preset.generationWorldBook = existingPreset.generationWorldBook || "";
-  preset.generationVariables = existingPreset.generationVariables || {};
-  settings3.characterPresets[presetId] = preset;
-  saveSettingsDebounced22();
-}
-function deleteCharacterPreset() {
-  const settings3 = extension_settings30[extensionName];
-  const presetId = document.getElementById("character_preset_id")?.value;
-  if (presetId === "\u9ED8\u8BA4\u89D2\u8272") {
-    alert("\u9ED8\u8BA4\u9884\u8BBE\u4E0D\u80FD\u5220\u9664");
-    return;
-  }
-  stylishConfirm("\u662F\u5426\u786E\u5B9A\u5220\u9664\u8BE5\u89D2\u8272\u9884\u8BBE").then((result) => {
-    if (result) {
-      delete settings3.characterPresets[presetId];
-      settings3.characterPresetId = "\u9ED8\u8BA4\u89D2\u8272";
-      loadCharacterPresetList();
-      loadCharacterPreset();
-      saveSettingsDebounced22();
-    }
-  });
-}
-function formatOutfitListForDialog(outfits, threshold = 8) {
-  if (!outfits || !Array.isArray(outfits) || outfits.length === 0) {
-    return "";
-  }
-  if (typeof threshold !== "number" || threshold <= 0) {
-    threshold = 8;
-  }
-  if (outfits.length <= threshold) {
-    return ":\n" + outfits.join("\n");
-  } else {
-    const preview = outfits.slice(0, 5).join("\n");
-    return `:
-${preview}
-...\u7B49\u5171 ${outfits.length} \u4E2A\u670D\u88C5`;
-  }
-}
-async function exportCharacterPreset() {
-  const settings3 = extension_settings30[extensionName];
-  const presetId = settings3.characterPresetId;
-  const preset = settings3.characterPresets[presetId];
-  if (!preset) {
-    alert("\u6CA1\u6709\u9009\u4E2D\u7684\u89D2\u8272\u9884\u8BBE\u53EF\u5BFC\u51FA\u3002");
-    return;
-  }
-  const relatedOutfits = preset.outfits || [];
-  let dataToExport = {
-    characters: { [presetId]: preset }
-  };
-  if (relatedOutfits.length > 0) {
-    const outfitDisplay = formatOutfitListForDialog(relatedOutfits);
-    const confirmMessage = `\u68C0\u6D4B\u5230\u8BE5\u89D2\u8272\u5305\u542B ${relatedOutfits.length} \u4E2A\u670D\u88C5${outfitDisplay}
-
-\u662F\u5426\u4E00\u8D77\u5BFC\u51FA\u76F8\u5173\u670D\u88C5?`;
-    const includeOutfits = await stylishConfirm(confirmMessage);
-    if (includeOutfits) {
-      dataToExport.outfits = {};
-      relatedOutfits.forEach((outfitName) => {
-        if (settings3.outfitPresets[outfitName]) {
-          dataToExport.outfits[outfitName] = settings3.outfitPresets[outfitName];
-        }
-      });
-    }
-  }
-  normalizeCharacterPreset(preset);
-  const imageIdsToExport = new Set(
-    (preset.photoMedia || []).map((item) => item.id)
-  );
-  (preset.photoImageIds || []).forEach((id) => imageIdsToExport.add(id));
-  const audioIdsToExport = new Set(
-    (preset.audioMedia || []).map((item) => item.id)
-  );
-  if (dataToExport.outfits) {
-    for (const outfitName in dataToExport.outfits) {
-      const outfit = dataToExport.outfits[outfitName];
-      if (outfit.photoImageIds && outfit.photoImageIds.length > 0) {
-        outfit.photoImageIds.forEach((id) => imageIdsToExport.add(id));
-      }
-    }
-  }
-  if (imageIdsToExport.size > 0) {
-    dataToExport.images = {};
-    for (const imageId of imageIdsToExport) {
-      try {
-        const imageData = await getConfigImage(imageId);
-        if (imageData) dataToExport.images[imageId] = imageData;
-      } catch (error) {
-        console.error(`[CharacterPreset] \u83B7\u53D6\u56FE\u7247 ${imageId} \u5931\u8D25:`, error);
-      }
-    }
-  }
-  if (audioIdsToExport.size > 0) {
-    dataToExport.audio = {};
-    for (const audioId of audioIdsToExport) {
-      try {
-        const file = await getConfigAudio(audioId);
-        const reader = new FileReader();
-        dataToExport.audio[audioId] = await new Promise((resolve, reject) => {
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(file.data);
-        });
-      } catch (error) {
-        console.error(`[CharacterPreset] \u83B7\u53D6\u97F3\u9891 ${audioId} \u5931\u8D25:`, error);
-      }
-    }
-  }
-  dataToExport = await encryptExportData(dataToExport);
-  const dataStr = JSON.stringify(dataToExport, null, 2);
-  const blob = new Blob([dataStr], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `st-chatu8-\u89D2\u8272-${presetId}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-async function exportAllCharacterPresets() {
-  const settings3 = extension_settings30[extensionName];
-  if (!settings3.characterPresets || Object.keys(settings3.characterPresets).length === 0) {
-    alert("\u6CA1\u6709\u89D2\u8272\u9884\u8BBE\u53EF\u5BFC\u51FA\u3002");
-    return;
-  }
-  const allOutfits = /* @__PURE__ */ new Set();
-  for (const charName in settings3.characterPresets) {
-    const charPreset = settings3.characterPresets[charName];
-    const charOutfits = charPreset.outfits || [];
-    charOutfits.forEach((outfitName) => allOutfits.add(outfitName));
-  }
-  let dataToExport = {
-    characters: settings3.characterPresets
-  };
-  if (allOutfits.size > 0) {
-    const outfitArray = Array.from(allOutfits);
-    const outfitDisplay = formatOutfitListForDialog(outfitArray);
-    const confirmMessage = `\u68C0\u6D4B\u5230\u6240\u6709\u89D2\u8272\u5171\u5305\u542B ${allOutfits.size} \u4E2A\u4E0D\u540C\u7684\u670D\u88C5${outfitDisplay}
-
-\u662F\u5426\u4E00\u8D77\u5BFC\u51FA\u76F8\u5173\u670D\u88C5?`;
-    const includeOutfits = await stylishConfirm(confirmMessage);
-    if (includeOutfits) {
-      dataToExport.outfits = {};
-      allOutfits.forEach((outfitName) => {
-        if (settings3.outfitPresets[outfitName]) {
-          dataToExport.outfits[outfitName] = settings3.outfitPresets[outfitName];
-        }
-      });
-    }
-  }
-  const imageIdsToExport = /* @__PURE__ */ new Set();
-  const audioIdsToExport = /* @__PURE__ */ new Set();
-  for (const charName in settings3.characterPresets) {
-    const charPreset = settings3.characterPresets[charName];
-    normalizeCharacterPreset(charPreset);
-    (charPreset.photoMedia || []).forEach((item) => imageIdsToExport.add(item.id));
-    (charPreset.photoImageIds || []).forEach((id) => imageIdsToExport.add(id));
-    (charPreset.audioMedia || []).forEach((item) => audioIdsToExport.add(item.id));
-  }
-  if (dataToExport.outfits) {
-    for (const outfitName in dataToExport.outfits) {
-      const outfit = dataToExport.outfits[outfitName];
-      if (outfit.photoImageIds && outfit.photoImageIds.length > 0) {
-        outfit.photoImageIds.forEach((id) => imageIdsToExport.add(id));
-      }
-    }
-  }
-  if (imageIdsToExport.size > 0) {
-    dataToExport.images = {};
-    for (const imageId of imageIdsToExport) {
-      try {
-        const imageData = await getConfigImage(imageId);
-        if (imageData) {
-          dataToExport.images[imageId] = imageData;
-        }
-      } catch (error) {
-        console.error(`[CharacterPreset] \u83B7\u53D6\u56FE\u7247 ${imageId} \u5931\u8D25:`, error);
-      }
-    }
-    console.log(`[CharacterPreset] \u5BFC\u51FA\u5168\u90E8\uFF1A\u5171 ${Object.keys(dataToExport.images).length} \u5F20\u56FE\u7247`);
-  }
-  if (audioIdsToExport.size > 0) {
-    dataToExport.audio = {};
-    for (const audioId of audioIdsToExport) {
-      try {
-        const file = await getConfigAudio(audioId);
-        const reader = new FileReader();
-        dataToExport.audio[audioId] = await new Promise((resolve, reject) => {
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(file.data);
-        });
-      } catch (error) {
-        console.error(`[CharacterPreset] \u83B7\u53D6\u97F3\u9891 ${audioId} \u5931\u8D25:`, error);
-      }
-    }
-  }
-  dataToExport = await encryptExportData(dataToExport);
-  const dataStr = JSON.stringify(dataToExport, null, 2);
-  const blob = new Blob([dataStr], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "st-chatu8-\u89D2\u8272-\u5168\u90E8.json";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-function importCharacterPreset() {
-  const settings3 = extension_settings30[extensionName];
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = ".json";
-  input.onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async (readerEvent) => {
-      try {
-        let importedData = JSON.parse(readerEvent.target.result);
-        importedData = decryptImportData(importedData);
-        let charactersToImport = {};
-        let outfitsToImport = {};
-        let imagesToImport = importedData.images || {};
-        let audioToImport = importedData.audio || {};
-        if (importedData.characters) {
-          charactersToImport = importedData.characters;
-          outfitsToImport = importedData.outfits || {};
-        } else {
-          charactersToImport = importedData;
-        }
-        if (Array.isArray(charactersToImport)) {
-          const temp = {};
-          charactersToImport.forEach((item, idx) => {
-            if (typeof item === "string" && item.trim()) {
-              temp[item.trim()] = { nameCN: item.trim() };
-            } else if (item && typeof item === "object") {
-              const name = item.nameCN || item.nameEN || `\u89D2\u8272_${idx + 1}`;
-              temp[name] = item;
-            }
-          });
-          charactersToImport = temp;
-        } else if (charactersToImport && typeof charactersToImport === "object") {
-          const temp = {};
-          for (const [k, v] of Object.entries(charactersToImport)) {
-            if (typeof v === "string" && v.trim()) {
-              temp[v.trim()] = { nameCN: v.trim() };
-            } else if (v && typeof v === "object") {
-              temp[k] = v;
-            }
-          }
-          charactersToImport = temp;
-        } else {
-          charactersToImport = {};
-        }
-        let importOutfits = false;
-        if (Object.keys(outfitsToImport).length > 0) {
-          const outfitNames = Object.keys(outfitsToImport);
-          const outfitDisplay = formatOutfitListForDialog(outfitNames);
-          const confirmMessage = `\u68C0\u6D4B\u5230 ${outfitNames.length} \u4E2A\u76F8\u5173\u670D\u88C5${outfitDisplay}
-
-\u662F\u5426\u4E00\u8D77\u5BFC\u5165?`;
-          importOutfits = await stylishConfirm(confirmMessage);
-        }
-        let importedImagesCount = 0;
-        let importedAudioCount = 0;
-        const imageIdMapping = {};
-        const audioIdMapping = {};
-        for (const oldImageId in imagesToImport) {
-          try {
-            const newImageId = await saveConfigImage(imagesToImport[oldImageId]);
-            imageIdMapping[oldImageId] = newImageId;
-            importedImagesCount++;
-          } catch (error) {
-            console.error(`[CharacterPreset] \u5BFC\u5165\u56FE\u7247 ${oldImageId} \u5931\u8D25:`, error);
-          }
-        }
-        for (const oldAudioId in audioToImport) {
-          try {
-            const newAudioId = await saveConfigAudio(audioToImport[oldAudioId]);
-            audioIdMapping[oldAudioId] = newAudioId;
-            importedAudioCount++;
-          } catch (error) {
-            console.error(`[CharacterPreset] \u5BFC\u5165\u97F3\u9891 ${oldAudioId} \u5931\u8D25:`, error);
-          }
-        }
-        const remapCharacterMedia = (preset) => {
-          if (!preset || typeof preset !== "object") return;
-          normalizeCharacterPreset(preset);
-          preset.photoImageIds = (preset.photoImageIds || []).map((id) => imageIdMapping[id] || id);
-          preset.photoMedia = (preset.photoMedia || []).map((item) => ({
-            ...item,
-            id: imageIdMapping[item.id] || item.id
-          }));
-          preset.audioMedia = (preset.audioMedia || []).map((item) => ({
-            ...item,
-            id: audioIdMapping[item.id] || item.id
-          }));
-          if (preset.selectedPhotoId) preset.selectedPhotoId = imageIdMapping[preset.selectedPhotoId] || preset.selectedPhotoId;
-          if (preset.selectedAudioId) preset.selectedAudioId = audioIdMapping[preset.selectedAudioId] || preset.selectedAudioId;
-        };
-        Object.values(charactersToImport).forEach(remapCharacterMedia);
-        Object.values(outfitsToImport).forEach((preset) => {
-          if (!preset || typeof preset !== "object") return;
-          preset.photoImageIds = (preset.photoImageIds || []).map((id) => imageIdMapping[id] || id);
-          if (preset.photoImageId) preset.photoImageId = imageIdMapping[preset.photoImageId] || preset.photoImageId;
-        });
-        let newCharactersCount = 0;
-        for (const key in charactersToImport) {
-          if (charactersToImport.hasOwnProperty(key)) {
-            if (!settings3.characterPresets.hasOwnProperty(key)) {
-              newCharactersCount++;
-            }
-            settings3.characterPresets[key] = charactersToImport[key];
-          }
-        }
-        let newOutfitsCount = 0;
-        if (importOutfits) {
-          for (const key in outfitsToImport) {
-            if (outfitsToImport.hasOwnProperty(key)) {
-              if (!settings3.outfitPresets.hasOwnProperty(key)) {
-                newOutfitsCount++;
-              }
-              settings3.outfitPresets[key] = outfitsToImport[key];
-            }
-          }
-        }
-        saveSettingsDebounced22();
-        loadCharacterPresetList();
-        if (importOutfits) {
-          loadOutfitPresetList();
-        }
-        const firstImportedKey = Object.keys(charactersToImport)[0];
-        if (firstImportedKey) {
-          settings3.characterPresetId = firstImportedKey;
-          const select = document.getElementById("character_preset_id");
-          if (select) select.value = firstImportedKey;
-          loadCharacterPresetData(firstImportedKey);
-        }
-        let message = `\u6210\u529F\u5BFC\u5165 ${Object.keys(charactersToImport).length} \u4E2A\u89D2\u8272\u9884\u8BBE\uFF0C\u5176\u4E2D ${newCharactersCount} \u4E2A\u662F\u5168\u65B0\u7684\u3002`;
-        if (importOutfits) {
-          message += `
-\u540C\u65F6\u5BFC\u5165 ${Object.keys(outfitsToImport).length} \u4E2A\u670D\u88C5\u9884\u8BBE\uFF0C\u5176\u4E2D ${newOutfitsCount} \u4E2A\u662F\u5168\u65B0\u7684\u3002`;
-        }
-        if (importedImagesCount > 0) {
-          message += `
-\u540C\u65F6\u5BFC\u5165 ${importedImagesCount} \u5F20\u56FE\u7247\u3002`;
-        }
-        if (importedAudioCount > 0) {
-          message += `
-\u540C\u65F6\u5BFC\u5165 ${importedAudioCount} \u6761\u97F3\u9891\u3002`;
-        }
-        alert(message);
-      } catch (err) {
-        alert("\u5BFC\u5165\u5931\u8D25\uFF0C\u8BF7\u786E\u4FDD\u6587\u4EF6\u662F\u6B63\u786E\u7684JSON\u683C\u5F0F\u3002\n\u9519\u8BEF\u4FE1\u606F: " + err.message);
-        console.error("Error importing character presets:", err);
-      }
-    };
-    reader.readAsText(file);
-  };
-  input.click();
-}
-function handleCharacterVisualSelect() {
-  showCharacterVisualSelector((presetName) => {
-    const select = document.getElementById("character_preset_id");
-    if (select) {
-      select.value = presetName;
-    }
-  });
-}
 async function updateTokenCounts() {
+  const editing = activePreset("character");
   let totalTokens = 0;
   const tokenCounts = {};
   const tokenFields = CHARACTER_FIELDS.filter((f) => !["nameCN", "nameEN"].includes(f));
@@ -36513,10 +34310,12 @@ async function updateTokenCounts() {
       tokenCounts[field] = 0;
     }
   }
+  if (editing !== activePreset("character")) return;
   for (const field of tokenFields) {
     const display = document.getElementById(`char_${field}_tokens`);
     if (display) {
-      display.textContent = `\u5F53\u524D\u5360\u7528: ${tokenCounts[field] || 0} | \u603B\u5360\u7528: ${totalTokens}`;
+      display.hidden = !tokenCounts[field];
+      display.textContent = tokenCounts[field] ? `${tokenCounts[field]} tokens` : "";
     }
   }
   const baseTokens = tokenCounts.characterTraits || 0;
@@ -36537,111 +34336,15 @@ function debouncedUpdateTokenCounts() {
   clearTimeout(tokenCalcTimeout);
   tokenCalcTimeout = setTimeout(updateTokenCounts, 300);
 }
-function bindCharacterFieldListeners() {
-  CHARACTER_FIELDS.forEach((field) => {
-    const element = document.getElementById(`char_${field}`);
-    if (element) {
-      $(element).on("input", function() {
-        const settings3 = extension_settings30[extensionName];
-        const presetName = settings3.characterPresetId;
-        const warning = $(this).closest(".st-chatu8-field-col").find(".st-chatu8-unsaved-warning");
-        $(warning).hide();
-        if (presetName && settings3.characterPresets[presetName]) {
-          saveCurrentCharacterData(presetName);
-        }
-      });
-      if (!["nameCN", "nameEN"].includes(field)) {
-        $(element).on("input", debouncedUpdateTokenCounts);
-      }
-    }
-  });
-}
-function loadCharacterOutfitSelector() {
-  const settings3 = extension_settings30[extensionName];
-  const select = document.getElementById("char_outfit_selector");
-  if (!select) return;
-  select.innerHTML = '<option value="">-- \u9009\u62E9\u670D\u88C5 --</option>';
-  for (const presetName in settings3.outfitPresets) {
-    const option = document.createElement("option");
-    option.value = presetName;
-    option.textContent = presetName;
-    select.add(option);
-  }
-}
-function addOutfitFromSelector() {
-  const select = document.getElementById("char_outfit_selector");
-  const textarea = document.getElementById("char_outfit_list");
-  if (!select || !textarea) return;
-  const selectedOutfit = select.value;
-  if (!selectedOutfit) {
-    alert("\u8BF7\u5148\u9009\u62E9\u4E00\u4E2A\u670D\u88C5");
-    return;
-  }
-  const currentText = textarea.value.trim();
-  const lines = currentText ? currentText.split("\n") : [];
-  if (lines.includes(selectedOutfit)) {
-    alert("\u8BE5\u670D\u88C5\u5DF2\u5728\u5217\u8868\u4E2D");
-    return;
-  }
-  lines.push(selectedOutfit);
-  textarea.value = lines.join("\n");
-}
-function checkCharacterOutfitList() {
-  const settings3 = extension_settings30[extensionName];
-  const textarea = document.getElementById("char_outfit_list");
-  const resultDiv = document.getElementById("char_outfit_check_result");
-  const contentDiv = document.getElementById("char_outfit_check_content");
-  if (!textarea || !resultDiv || !contentDiv) return;
-  const inputOutfits = textarea.value.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
-  if (inputOutfits.length === 0) {
-    alert("\u8BF7\u5148\u8F93\u5165\u670D\u88C5\u540D\u79F0");
-    return;
-  }
-  const availableOutfits = /* @__PURE__ */ new Set();
-  for (const presetName in settings3.outfitPresets) {
-    availableOutfits.add(presetName);
-  }
-  const results = { found: [], notFound: [] };
-  inputOutfits.forEach((outfit) => {
-    if (availableOutfits.has(outfit)) {
-      results.found.push(outfit);
-    } else {
-      results.notFound.push(outfit);
-    }
-  });
-  let html = '<div style="margin-bottom: 10px;">';
-  html += `<strong>\u603B\u8BA1\uFF1A</strong>${inputOutfits.length} \u4E2A\u670D\u88C5`;
-  html += `<br><strong>\u627E\u5230\uFF1A</strong>${results.found.length} \u4E2A`;
-  html += `<br><strong>\u672A\u627E\u5230\uFF1A</strong>${results.notFound.length} \u4E2A`;
-  html += "</div>";
-  if (results.found.length > 0) {
-    html += '<div style="margin-bottom: 10px;">';
-    html += '<strong style="color: #28a745;">\u2713 \u5DF2\u5B58\u5728\u7684\u670D\u88C5\uFF1A</strong>';
-    html += '<ul style="margin: 5px 0; padding-left: 20px;">';
-    results.found.forEach((outfit) => {
-      html += `<li>${outfit}</li>`;
-    });
-    html += "</ul></div>";
-  }
-  if (results.notFound.length > 0) {
-    html += "<div>";
-    html += '<strong style="color: #dc3545;">\u2717 \u672A\u627E\u5230\u7684\u670D\u88C5\uFF1A</strong>';
-    html += '<ul style="margin: 5px 0; padding-left: 20px;">';
-    results.notFound.forEach((outfit) => {
-      html += `<li>${outfit}</li>`;
-    });
-    html += "</ul></div>";
-  }
-  contentDiv.innerHTML = html;
-  $(resultDiv).show();
-}
 function cleanTagForTranslation2(tag) {
   return tag.replace(/^[\{\[\(\<]+|[\}\]\)\>]+$/g, "").replace(/^\{+|\}+$/g, "").replace(/:[\d.]+$/, "").trim();
 }
 async function clearCharacterDetailParameters() {
-  const confirmed = await stylishConfirm(
-    "\u786E\u5B9A\u8981\u6E05\u7A7A\u6240\u6709\u8BE6\u7EC6\u53C2\u6570\u5417\uFF1F\n\n\u8FD9\u5C06\u6E05\u7A7A\u4EE5\u4E0B\u5B57\u6BB5\uFF1A\n- \u89D2\u8272\u7279\u8D28\n- \u9762\u90E8\u7279\u5F81\uFF08\u6B63\u9762/\u80CC\u9762\uFF09\n- \u4E0A\u534A\u8EAB\u63CF\u8FF0\uFF08SFW/NSFW\uFF0C\u6B63\u9762/\u80CC\u9762\uFF09\n- \u5168\u8EAB\u63CF\u8FF0\uFF08SFW/NSFW\uFF0C\u6B63\u9762/\u80CC\u9762\uFF09\n- \u8D1F\u9762\u63D0\u793A\u8BCD\n\n\u6B64\u64CD\u4F5C\u4E0D\u4F1A\u81EA\u52A8\u4FDD\u5B58\uFF0C\u60A8\u9700\u8981\u624B\u52A8\u4FDD\u5B58\u66F4\u6539\u3002"
+  const editing = activePreset("character");
+  const confirmed = await confirmCharacterAction(
+    "\u786E\u5B9A\u8981\u6E05\u7A7A\u6240\u6709\u8BE6\u7EC6\u53C2\u6570\u5417\uFF1F 清空后将自动保存。"
   );
+  if (editing !== activePreset("character")) return;
   if (!confirmed) {
     return;
   }
@@ -36669,6 +34372,7 @@ async function clearCharacterDetailParameters() {
   toastr.success("\u8BE6\u7EC6\u53C2\u6570\u5DF2\u6E05\u7A7A\uFF0C\u8BF7\u8BB0\u5F97\u4FDD\u5B58\u66F4\u6539\u3002");
 }
 async function translateCharacterFields() {
+  const editing = activePreset("character");
   const fields = CHARACTER_FIELDS.filter((field) => field !== "nameCN" && field !== "nameEN");
   const fieldsToTranslate = [];
   const allTags = [];
@@ -36693,6 +34397,7 @@ async function translateCharacterFields() {
   try {
     const combinedText = uniqueCleanedTags.join(", ");
     const result = await translatePromptTags(combinedText);
+    if (editing !== activePreset("character")) return;
     if (result && result.results) {
       const translationMap = {};
       for (const item of result.results) {
@@ -36728,6 +34433,7 @@ async function translateCharacterFields() {
   }
 }
 async function translatePhotoPrompt() {
+  const editing = activePreset("character");
   const element = document.getElementById("char_photo_prompt");
   if (!element || !element.value || !element.value.trim()) {
     toastr.info("\u6CA1\u6709\u627E\u5230\u9700\u8981\u7FFB\u8BD1\u7684\u63D0\u793A\u8BCD\u5185\u5BB9\u3002");
@@ -36748,6 +34454,7 @@ async function translatePhotoPrompt() {
   try {
     const combinedText = uniqueCleanedTags.join(", ");
     const result = await translatePromptTags(combinedText);
+    if (editing !== activePreset("character")) return;
     if (result && result.results) {
       const translationMap = {};
       for (const item of result.results) {
@@ -36781,6 +34488,10 @@ async function loadCharacterPhoto(preset) {
   normalizeCharacterPreset(preset);
   const photoPreview = document.getElementById("char_photo_preview");
   const photoPlaceholder = document.getElementById("char_photo_placeholder");
+  photoPreview.removeAttribute("src");
+  photoPreview.style.display = "none";
+  photoPreview.onclick = null;
+  photoPlaceholder.style.display = "flex";
   const photoPromptElement = document.getElementById("char_photo_prompt");
   if (photoPromptElement) {
     photoPromptElement.value = preset.photoPrompt || "";
@@ -36797,6 +34508,7 @@ async function loadCharacterPhoto(preset) {
   if (selectedImageId) {
     try {
       const imageData = await getConfigImage(selectedImageId);
+      if (preset !== activePreset("character")) return;
       if (imageData && photoPreview && photoPlaceholder) {
         photoPreview.src = imageData;
         photoPreview.style.display = "block";
@@ -36807,6 +34519,7 @@ async function loadCharacterPhoto(preset) {
         return;
       }
     } catch (error) {
+      if (preset !== activePreset("character")) return;
       console.error("[CharacterPreset] \u52A0\u8F7D\u89D2\u8272\u7167\u7247\u5931\u8D25:", error);
     }
   }
@@ -36821,6 +34534,12 @@ async function loadCharacterPhoto(preset) {
 async function loadCharacterAudio(preset) {
   normalizeCharacterPreset(preset);
   const audio = document.getElementById("char_audio_preview");
+  if (audio.dataset.objectUrl) {
+    URL.revokeObjectURL(audio.dataset.objectUrl);
+    delete audio.dataset.objectUrl;
+  }
+  audio.removeAttribute("src");
+  audio.style.display = "none";
   const description = document.getElementById("char_audio_description");
   const selected = preset.audioMedia?.find((item) => item.id === preset.selectedAudioId);
   if (description) description.value = selected?.description || "";
@@ -36833,19 +34552,20 @@ async function loadCharacterAudio(preset) {
   }
   try {
     const file = await getConfigAudio(selected.id);
-    if (audio.dataset.objectUrl) URL.revokeObjectURL(audio.dataset.objectUrl);
+    if (preset !== activePreset("character")) return;
     const objectUrl = URL.createObjectURL(file.data);
     audio.dataset.objectUrl = objectUrl;
     audio.src = objectUrl;
     audio.style.display = "block";
   } catch (error) {
+    if (preset !== activePreset("character")) return;
     console.error("[CharacterPreset] \u52A0\u8F7D\u89D2\u8272\u97F3\u9891\u5931\u8D25:", error);
     audio.removeAttribute("src");
     audio.style.display = "none";
   }
 }
 async function handlePhotoGenerate() {
-  const settings3 = extension_settings30[extensionName];
+  const settings3 = getChatCharacters();
   const presetId = settings3.characterPresetId;
   const preset = settings3.characterPresets[presetId];
   if (!preset) {
@@ -36872,7 +34592,8 @@ async function handlePhotoGenerate() {
     toastr.clear();
     if (responseData.success && responseData.imageData) {
       try {
-        const imageId = await saveConfigImage(responseData.imageData, {
+        if (!characterStore.isCurrent(settings3)) return;
+        const imageId = await saveCharacterImage(settings3, responseData.imageData, {
           mimeType: "image/png",
           fileName: `${presetId}_${Date.now()}.png`
         });
@@ -36884,7 +34605,8 @@ async function handlePhotoGenerate() {
           fileName: `${presetId}_${Date.now()}.png`
         }, "image"));
         preset.selectedPhotoId = imageId;
-        saveSettingsDebounced22();
+        saveChatCharacters(settings3);
+        if (preset !== activePreset("character")) return;
         const photoPreview = document.getElementById("char_photo_preview");
         const photoPlaceholder = document.getElementById("char_photo_placeholder");
         const photoDescription = document.getElementById("char_photo_description");
@@ -36924,7 +34646,7 @@ function handlePhotoGeneratePrompt() {
 async function handleCharacterPhotoUpload(event) {
   const input = event.target;
   if (!input.files || !input.files[0]) return;
-  const settings3 = extension_settings30[extensionName];
+  const settings3 = getChatCharacters();
   const presetId = settings3.characterPresetId;
   const preset = settings3.characterPresets[presetId];
   if (!preset) {
@@ -36942,7 +34664,8 @@ async function handleCharacterPhotoUpload(event) {
   reader.onload = async (e) => {
     try {
       const imageData = e.target.result;
-      const imageId = await saveConfigImage(imageData, {
+      if (!characterStore.isCurrent(settings3)) return;
+      const imageId = await saveCharacterImage(settings3, imageData, {
         mimeType: file.type || "image/png",
         fileName: file.name
       });
@@ -36955,7 +34678,8 @@ async function handleCharacterPhotoUpload(event) {
         size: file.size
       }, "image"));
       preset.selectedPhotoId = imageId;
-      saveSettingsDebounced22();
+      saveChatCharacters(settings3);
+      if (preset !== activePreset("character")) return;
       const photoPreview = document.getElementById("char_photo_preview");
       const photoPlaceholder = document.getElementById("char_photo_placeholder");
       const photoDescription = document.getElementById("char_photo_description");
@@ -36988,15 +34712,17 @@ async function handleCharacterAudioUpload(event) {
     toastr.warning("\u8BF7\u9009\u62E9\u97F3\u9891\u6587\u4EF6");
     return;
   }
-  const settings3 = extension_settings30[extensionName];
+  const settings3 = getChatCharacters();
   const preset = settings3.characterPresets?.[settings3.characterPresetId];
   if (!preset) return toastr.warning("\u8BF7\u5148\u9009\u62E9\u4E00\u4E2A\u89D2\u8272\u9884\u8BBE");
   try {
-    const id = await saveConfigAudio(file, { mimeType: file.type, fileName: file.name });
+    if (!characterStore.isCurrent(settings3)) return;
+    const id = await saveCharacterAudio(settings3, file, { mimeType: file.type, fileName: file.name });
     normalizeCharacterPreset(preset);
     preset.audioMedia.push(normalizeMediaEntry({ id, kind: "audio", mimeType: file.type, fileName: file.name, size: file.size }, "audio"));
     preset.selectedAudioId = id;
-    saveSettingsDebounced22();
+    saveChatCharacters(settings3);
+    if (preset !== activePreset("character")) return;
     await loadCharacterAudio(preset);
     toastr.success("\u89D2\u8272\u97F3\u9891\u4E0A\u4F20\u6210\u529F");
   } catch (error) {
@@ -37017,6 +34743,7 @@ function handlePhotoModifyCharacterPrompt() {
   const parent = document.getElementById("st-chatu8-settings") || document.body;
   const backdrop = document.createElement("div");
   backdrop.className = "st-chatu8-confirm-backdrop";
+  backdrop.dataset.chRoleDialog = "";
   const modal = document.createElement("div");
   modal.className = "st-chatu8-confirm-box st-chatu8-popup-modal";
   const title = document.createElement("h3");
@@ -37154,7 +34881,7 @@ function handlePhotoModifyCharacterPrompt() {
   });
 }
 function handleCharacterData() {
-  const settings3 = extension_settings30[extensionName];
+  const settings3 = getChatCharacters();
   const presetId = settings3.characterPresetId;
   const preset = settings3.characterPresets[presetId];
   if (!preset) {
@@ -37167,6 +34894,7 @@ function handleCharacterData() {
   const parent = document.getElementById("st-chatu8-settings") || document.body;
   const backdrop = document.createElement("div");
   backdrop.className = "st-chatu8-confirm-backdrop";
+  backdrop.dataset.chRoleDialog = "";
   const modal = document.createElement("div");
   modal.className = "st-chatu8-confirm-box st-chatu8-popup-modal st-chatu8-popup-modal-large";
   const title = document.createElement("h3");
@@ -37240,7 +34968,7 @@ function handleCharacterData() {
     preset.generationContext = newContext;
     preset.generationWorldBook = newWorldBook;
     preset.generationVariables = newVariables;
-    saveSettingsDebounced22();
+    saveChatCharacters(settings3);
     closeModal();
     toastr.success("\u89D2\u8272\u6570\u636E\u5DF2\u4FDD\u5B58");
   });
@@ -37260,353 +34988,18 @@ function createDataSection(labelText, textareaId, value, placeholder, rows) {
   section.appendChild(textarea);
   return section;
 }
-async function showImageViewer(imageIds, initialIndex) {
-  const settings3 = extension_settings30[extensionName];
-  const presetId = settings3.characterPresetId;
-  const preset = settings3.characterPresets[presetId];
-  if (!imageIds || imageIds.length === 0) {
-    toastr.warning("\u6CA1\u6709\u53EF\u663E\u793A\u7684\u56FE\u7247");
-    return;
-  }
-  let currentIndex = Math.max(0, Math.min(initialIndex, imageIds.length - 1));
-  const parent = document.getElementById("st-chatu8-settings") || document.body;
-  const backdrop = document.createElement("div");
-  backdrop.className = "st-chatu8-confirm-backdrop";
-  backdrop.style.cssText = `
-        z-index: 10002;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 20px;
-        box-sizing: border-box;
-    `;
-  const container = document.createElement("div");
-  container.style.cssText = `
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        max-width: 95vw;
-        max-height: 95vh;
-        background: var(--SmartThemeBlurTintColor, rgba(0, 0, 0, 0.8));
-        border-radius: 12px;
-        padding: 20px;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
-    `;
-  const imageArea = document.createElement("div");
-  imageArea.style.cssText = `
-        display: flex;
-        align-items: center;
-        gap: 15px;
-        position: relative;
-    `;
-  const leftButton = document.createElement("button");
-  leftButton.innerHTML = '<i class="fa-solid fa-chevron-left"></i>';
-  leftButton.className = "st-chatu8-btn";
-  leftButton.style.cssText = `
-        width: 50px;
-        height: 50px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 20px;
-        background: rgba(255, 255, 255, 0.1);
-        transition: all 0.2s ease;
-    `;
-  imageArea.appendChild(leftButton);
-  const img = document.createElement("img");
-  img.style.cssText = `
-        max-width: calc(95vw - 180px);
-        max-height: calc(95vh - 160px);
-        object-fit: contain;
-        border-radius: 8px;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-    `;
-  imageArea.appendChild(img);
-  const rightButton = document.createElement("button");
-  rightButton.innerHTML = '<i class="fa-solid fa-chevron-right"></i>';
-  rightButton.className = "st-chatu8-btn";
-  rightButton.style.cssText = `
-        width: 50px;
-        height: 50px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 20px;
-        background: rgba(255, 255, 255, 0.1);
-        transition: all 0.2s ease;
-    `;
-  imageArea.appendChild(rightButton);
-  container.appendChild(imageArea);
-  const indexIndicator = document.createElement("div");
-  indexIndicator.style.cssText = `
-        margin-top: 12px;
-        font-size: 14px;
-        color: inherit;
-        opacity: 0.8;
-    `;
-  container.appendChild(indexIndicator);
-  const buttonContainer = document.createElement("div");
-  buttonContainer.style.cssText = `
-        display: flex;
-        gap: 15px;
-        margin-top: 20px;
-        justify-content: center;
-    `;
-  const downloadButton = document.createElement("button");
-  downloadButton.innerHTML = '<i class="fa-solid fa-download"></i> \u4E0B\u8F7D\u56FE\u7247';
-  downloadButton.className = "st-chatu8-btn";
-  downloadButton.style.cssText = `
-        background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
-        padding: 10px 20px;
-        font-size: 14px;
-    `;
-  buttonContainer.appendChild(downloadButton);
-  const deleteButton = document.createElement("button");
-  deleteButton.innerHTML = '<i class="fa-solid fa-trash"></i> \u5220\u9664\u56FE\u7247';
-  deleteButton.className = "st-chatu8-btn";
-  deleteButton.style.cssText = `
-        background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
-        padding: 10px 20px;
-        font-size: 14px;
-    `;
-  buttonContainer.appendChild(deleteButton);
-  const deleteOthersButton = document.createElement("button");
-  deleteOthersButton.innerHTML = '<i class="fa-solid fa-trash-can"></i> \u5220\u9664\u5176\u4ED6';
-  deleteOthersButton.className = "st-chatu8-btn";
-  deleteOthersButton.style.cssText = `
-        background: linear-gradient(135deg, #fd7e14 0%, #e65c00 100%);
-        padding: 10px 20px;
-        font-size: 14px;
-    `;
-  buttonContainer.appendChild(deleteOthersButton);
-  const closeButton = document.createElement("button");
-  closeButton.innerHTML = '<i class="fa-solid fa-xmark"></i> \u5173\u95ED';
-  closeButton.className = "st-chatu8-btn";
-  closeButton.style.cssText = `
-        padding: 10px 20px;
-        font-size: 14px;
-    `;
-  buttonContainer.appendChild(closeButton);
-  container.appendChild(buttonContainer);
-  backdrop.appendChild(container);
-  parent.appendChild(backdrop);
-  const imageCache = {};
-  const loadImage2 = async (index) => {
-    if (index < 0 || index >= imageIds.length) return;
-    currentIndex = index;
-    const imageId = imageIds[currentIndex];
-    indexIndicator.textContent = `${currentIndex + 1} / ${imageIds.length}`;
-    leftButton.style.opacity = currentIndex === 0 ? "0.3" : "1";
-    leftButton.style.pointerEvents = currentIndex === 0 ? "none" : "auto";
-    rightButton.style.opacity = currentIndex === imageIds.length - 1 ? "0.3" : "1";
-    rightButton.style.pointerEvents = currentIndex === imageIds.length - 1 ? "none" : "auto";
-    try {
-      let imageData = imageCache[imageId];
-      if (!imageData) {
-        imageData = await getConfigImage(imageId);
-        if (imageData) {
-          imageCache[imageId] = imageData;
-        }
-      }
-      if (imageData) {
-        img.src = imageData;
-      } else {
-        img.src = "";
-        toastr.warning("\u56FE\u7247\u52A0\u8F7D\u5931\u8D25");
-      }
-    } catch (error) {
-      console.error("[CharacterPreset] \u52A0\u8F7D\u56FE\u7247\u5931\u8D25:", error);
-      img.src = "";
-    }
-  };
-  const closeViewer = async () => {
-    document.removeEventListener("keydown", handleKeyDown);
-    if (preset) {
-      preset.selectedPhotoIndex = currentIndex;
-      if (imageIds.length > 0 && currentIndex >= 0 && currentIndex < imageIds.length) {
-        preset.selectedPhotoId = imageIds[currentIndex];
-      } else {
-        preset.selectedPhotoId = null;
-      }
-      saveSettingsDebounced22();
-      const photoPreview = document.getElementById("char_photo_preview");
-      const photoPlaceholder = document.getElementById("char_photo_placeholder");
-      const photoDescription = document.getElementById("char_photo_description");
-      if (imageIds.length > 0 && currentIndex >= 0 && currentIndex < imageIds.length) {
-        const selectedImageId = imageIds[currentIndex];
-        const selectedMedia = preset.photoMedia?.find((item) => item.id === selectedImageId);
-        if (photoDescription) {
-          photoDescription.value = selectedMedia?.description || "";
-        }
-        try {
-          const imageData = imageCache[selectedImageId] || await getConfigImage(selectedImageId);
-          if (imageData && photoPreview && photoPlaceholder) {
-            photoPreview.src = imageData;
-            photoPreview.style.display = "block";
-            photoPlaceholder.style.display = "none";
-            photoPreview.style.cursor = "pointer";
-            photoPreview.onclick = () => showImageViewer(imageIds, currentIndex);
-          }
-        } catch (error) {
-          console.error("[CharacterPreset] \u66F4\u65B0\u9884\u89C8\u56FE\u5931\u8D25:", error);
-        }
-      } else {
-        if (photoDescription) {
-          photoDescription.value = "";
-        }
-      }
-    }
-    parent.removeChild(backdrop);
-  };
-  const handleKeyDown = (e) => {
-    if (e.key === "ArrowLeft" && currentIndex > 0) {
-      loadImage2(currentIndex - 1);
-    } else if (e.key === "ArrowRight" && currentIndex < imageIds.length - 1) {
-      loadImage2(currentIndex + 1);
-    } else if (e.key === "Escape") {
-      closeViewer();
-    }
-  };
-  leftButton.addEventListener("click", () => {
-    if (currentIndex > 0) loadImage2(currentIndex - 1);
+function showImageViewer(imageIds, initialIndex) {
+  showPresetPhotos("character", imageIds, initialIndex, {
+    store: characterStore, read: getConfigImage, confirm: confirmCharacterAction, reload: loadCharacterPhoto
   });
-  rightButton.addEventListener("click", () => {
-    if (currentIndex < imageIds.length - 1) loadImage2(currentIndex + 1);
-  });
-  closeButton.addEventListener("click", closeViewer);
-  document.addEventListener("keydown", handleKeyDown);
-  downloadButton.addEventListener("click", () => {
-    try {
-      const currentImageData = imageCache[imageIds[currentIndex]];
-      if (!currentImageData) {
-        toastr.warning("\u56FE\u7247\u672A\u52A0\u8F7D\u5B8C\u6210");
-        return;
-      }
-      const link = document.createElement("a");
-      link.href = currentImageData;
-      const charName = preset?.nameCN || preset?.nameEN || presetId || "character";
-      const timestamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-      link.download = `${charName}_${currentIndex + 1}_${timestamp}.png`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      toastr.success("\u56FE\u7247\u4E0B\u8F7D\u6210\u529F");
-    } catch (error) {
-      console.error("[CharacterPreset] \u4E0B\u8F7D\u56FE\u7247\u5931\u8D25:", error);
-      toastr.error("\u4E0B\u8F7D\u56FE\u7247\u5931\u8D25: " + error.message);
-    }
-  });
-  deleteButton.addEventListener("click", async () => {
-    const confirmed = await stylishConfirm("\u786E\u5B9A\u8981\u5220\u9664\u8FD9\u5F20\u89D2\u8272\u56FE\u7247\u5417\uFF1F\u6B64\u64CD\u4F5C\u4E0D\u53EF\u64A4\u9500\u3002");
-    if (confirmed) {
-      try {
-        const imageIdToDelete = imageIds[currentIndex];
-        if (imageIdToDelete) {
-          await deleteConfigImage(imageIdToDelete);
-        }
-        if (preset) {
-          if (preset.photoImageIds) {
-            const deleteIndex = preset.photoImageIds.indexOf(imageIdToDelete);
-            if (deleteIndex > -1) {
-              preset.photoImageIds.splice(deleteIndex, 1);
-            }
-          }
-          if (preset.photoMedia) {
-            const mediaIndex = preset.photoMedia.findIndex((item) => item.id === imageIdToDelete);
-            if (mediaIndex > -1) {
-              preset.photoMedia.splice(mediaIndex, 1);
-            }
-          }
-          saveSettingsDebounced22();
-        }
-        imageIds.splice(currentIndex, 1);
-        if (imageIds.length > 0) {
-          if (currentIndex >= imageIds.length) {
-            currentIndex = imageIds.length - 1;
-          }
-          loadImage2(currentIndex);
-          toastr.success("\u56FE\u7247\u5DF2\u5220\u9664");
-        } else {
-          if (preset) {
-            preset.selectedPhotoId = null;
-            preset.selectedPhotoIndex = 0;
-            saveSettingsDebounced22();
-          }
-          closeViewer();
-          toastr.success("\u56FE\u7247\u5DF2\u5220\u9664");
-          const photoPreview = document.getElementById("char_photo_preview");
-          const photoPlaceholder = document.getElementById("char_photo_placeholder");
-          const photoDescription = document.getElementById("char_photo_description");
-          if (photoDescription) {
-            photoDescription.value = "";
-          }
-          if (photoPreview && photoPlaceholder) {
-            photoPreview.src = "";
-            photoPreview.style.display = "none";
-            photoPreview.onclick = null;
-            photoPreview.style.cursor = "default";
-            photoPlaceholder.style.display = "flex";
-          }
-        }
-        delete imageCache[imageIdToDelete];
-      } catch (error) {
-        console.error("[CharacterPreset] \u5220\u9664\u56FE\u7247\u5931\u8D25:", error);
-        toastr.error("\u5220\u9664\u56FE\u7247\u5931\u8D25: " + error.message);
-      }
-    }
-  });
-  deleteOthersButton.addEventListener("click", async () => {
-    if (imageIds.length <= 1) {
-      toastr.info("\u6CA1\u6709\u5176\u4ED6\u56FE\u7247\u53EF\u5220\u9664");
-      return;
-    }
-    const confirmed = await stylishConfirm(`\u786E\u5B9A\u8981\u5220\u9664\u5F53\u524D\u56FE\u7247\u4E4B\u5916\u7684 ${imageIds.length - 1} \u5F20\u56FE\u7247\u5417\uFF1F\u6B64\u64CD\u4F5C\u4E0D\u53EF\u64A4\u9500\u3002`);
-    if (confirmed) {
-      try {
-        const currentImageId = imageIds[currentIndex];
-        const idsToDelete = imageIds.filter((id, idx) => idx !== currentIndex);
-        for (const imageId of idsToDelete) {
-          if (imageId) {
-            await deleteConfigImage(imageId);
-            delete imageCache[imageId];
-          }
-        }
-        if (preset) {
-          if (preset.photoImageIds) {
-            preset.photoImageIds = [currentImageId];
-          }
-          if (preset.photoMedia) {
-            preset.photoMedia = preset.photoMedia.filter((item) => item.id === currentImageId);
-          }
-          preset.selectedPhotoId = currentImageId;
-          preset.selectedPhotoIndex = 0;
-          saveSettingsDebounced22();
-        }
-        imageIds.length = 0;
-        imageIds.push(currentImageId);
-        currentIndex = 0;
-        loadImage2(0);
-        toastr.success(`\u5DF2\u5220\u9664 ${idsToDelete.length} \u5F20\u5176\u4ED6\u56FE\u7247`);
-      } catch (error) {
-        console.error("[CharacterPreset] \u5220\u9664\u5176\u4ED6\u56FE\u7247\u5931\u8D25:", error);
-        toastr.error("\u5220\u9664\u5176\u4ED6\u56FE\u7247\u5931\u8D25: " + error.message);
-      }
-    }
-  });
-  await loadImage2(currentIndex);
 }
 var activePhotoRequests, CHARACTER_FIELDS, tokenCalcTimeout;
 var init_characterPreset = __esm({
   "utils/settings/character/characterPreset.js"() {
     init_config();
     init_ui_common();
-    init_crypto();
     init_outfitPreset();
     init_configDatabase();
-    init_character_config();
     init_characterPromptModify();
     init_imagePromptGen();
     init_ai();
@@ -37829,12 +35222,7 @@ function inspectCharacterPromptTrigger(input) {
     }
   }
   const normalizedName = normalizeName(extractedName);
-  const defaultCharacterSettings2 = extension_settings31[extensionName] || {};
-  const characterPresets = defaultCharacterSettings2.characterPresets || {};
-  const characterEnablePresetId = defaultCharacterSettings2.characterEnablePresetId;
-  const characterCommonPresetId = defaultCharacterSettings2.characterCommonPresetId;
-  const enabledCharacters = characterEnablePresetId && defaultCharacterSettings2.characterEnablePresets?.[characterEnablePresetId]?.characters || [];
-  const commonCharacters = characterCommonPresetId && defaultCharacterSettings2.characterCommonPresets?.[characterCommonPresetId]?.characters || [];
+  const { characterPresets, enabledCharacters, commonCharacters } = promptReferences(getChatCharacters());
   const character = findBestCharacterMatch(normalizedName, characterPresets, enabledCharacters, commonCharacters);
   const matchedDisplayName = character?.nameCN || character?.nameEN || "";
   let matchedPresetId = "";
@@ -37916,29 +35304,36 @@ function findBestOutfitMatch(inputName, outfitPresets, enabledOutfits, allOutfit
   }
   return null;
 }
-function processCharacterPrompt(prompt2) {
+function promptReferences(library) {
+  const { characterPresets, outfitPresets, characterEnablePresets, characterEnablePresetId,
+    characterCommonPresets, characterCommonPresetId, outfitEnablePresets, outfitEnablePresetId } = library;
+  const enabledCharacters = characterEnablePresets[characterEnablePresetId].characters.map(entry => normalizeCharacterEnableEntry(entry).characterPresetName);
+  const commonCharacters = characterCommonPresets[characterCommonPresetId].characters;
+  const enabledOutfits = outfitEnablePresets[outfitEnablePresetId].outfits;
+  const outfits = enabledCharacters.flatMap(id => characterPresets[id]?.outfits || []);
+  const allAvailableOutfits = [...new Set([...enabledOutfits, ...outfits])];
+  return { characterPresets, outfitPresets, enabledCharacters, commonCharacters, enabledOutfits, allAvailableOutfits };
+}
+async function expandGenerationPrompts(original, edited, library) {
+  const originalNegatives = [];
+  const editedNegatives = [];
+  const source = processCharacterPrompt(original, library, originalNegatives);
+  const replacement = processCharacterPrompt(edited, library, editedNegatives);
+  const link = await stripChineseAnnotations(source);
+  const change = await stripChineseAnnotations(replacement);
+  const negatives = change?.trim() ? editedNegatives : originalNegatives;
+  return { link, change, negatives: [...new Set(negatives)].join(", ") };
+}
+function processCharacterPrompt(prompt2, library = getChatCharacters(), negatives = []) {
   if (!prompt2 || typeof prompt2 !== "string") {
     return prompt2;
   }
   prompt2 = prompt2.replace(/\r?\n/g, ", ");
-  window.collectedCharacterNegatives = "";
   if (prompt2.includes("Scene Composition")) {
     console.log("[CharacterPrompt] \u68C0\u6D4B\u5230\u5206\u89D2\u8272\u6A21\u5F0F");
-    return processMultiCharacterPrompt(prompt2);
+    return processMultiCharacterPrompt(prompt2, library, negatives);
   }
-  console.log("[CharacterPrompt] \u4F7F\u7528\u975E\u5206\u89D2\u8272\u6A21\u5F0F");
-  const defaultCharacterSettings2 = extension_settings31[extensionName];
-  console.log("[CharacterPrompt] Processing prompt:", prompt2);
-  const characterPresets = defaultCharacterSettings2.characterPresets || {};
-  const outfitPresets = defaultCharacterSettings2.outfitPresets || {};
-  const characterEnablePresetId = defaultCharacterSettings2.characterEnablePresetId;
-  const characterCommonPresetId = defaultCharacterSettings2.characterCommonPresetId;
-  const outfitEnablePresetId = defaultCharacterSettings2.outfitEnablePresetId;
-  const enabledCharacters = characterEnablePresetId && defaultCharacterSettings2.characterEnablePresets?.[characterEnablePresetId]?.characters || [];
-  const commonCharacters = characterCommonPresetId && defaultCharacterSettings2.characterCommonPresets?.[characterCommonPresetId]?.characters || [];
-  const enabledOutfits = outfitEnablePresetId && defaultCharacterSettings2.outfitEnablePresets?.[outfitEnablePresetId]?.outfits || [];
-  const characterOutfits = enabledCharacters.flatMap((charId) => characterPresets[charId]?.outfits || []);
-  const allAvailableOutfits = [.../* @__PURE__ */ new Set([...enabledOutfits, ...characterOutfits])];
+  const { characterPresets, outfitPresets, enabledCharacters, commonCharacters, enabledOutfits, allAvailableOutfits } = promptReferences(library);
   const outfitNameMap = /* @__PURE__ */ new Map();
   for (const outfitId of allAvailableOutfits) {
     const outfit = outfitPresets[outfitId];
@@ -38031,7 +35426,7 @@ function processCharacterPrompt(prompt2) {
             }
           }
           if (character.negative) {
-            collectNegativeToGlobal(character.negative);
+            if (typeof character.negative === "string" && character.negative.trim()) negatives.push(character.negative.trim());
           }
           console.log("[CharacterPrompt] JSON Character replacement result:", replacement);
           return replacement;
@@ -38114,7 +35509,7 @@ function processCharacterPrompt(prompt2) {
             if (field) replacement += (replacement ? ", " : "") + field;
           }
           if (character.negative) {
-            collectNegativeToGlobal(character.negative);
+            if (typeof character.negative === "string" && character.negative.trim()) negatives.push(character.negative.trim());
           }
           console.log("[CharacterPrompt] Character replacement result:", replacement);
           return replacement;
@@ -38159,36 +35554,11 @@ function processCharacterPrompt(prompt2) {
   let finalPrompt = processedPrompt.replace(/\r?\n/g, ", ");
   return finalPrompt.replace(/, \s*,/g, ",").replace(/,+/g, ",").replace(/^, |, $/g, "").trim();
 }
-function collectNegativeToGlobal(negative) {
-  if (!negative || typeof negative !== "string") {
-    return;
-  }
-  const trimmed = negative.trim();
-  if (!trimmed) {
-    return;
-  }
-  if (window.collectedCharacterNegatives) {
-    window.collectedCharacterNegatives += ", " + trimmed;
-  } else {
-    window.collectedCharacterNegatives = trimmed;
-  }
-  console.log("[CharacterPrompt] \u6536\u96C6\u8D1F\u9762\u63D0\u793A\u8BCD\u5230\u5168\u5C40:", trimmed);
-}
-function processMultiCharacterPrompt(prompt2) {
+function processMultiCharacterPrompt(prompt2, library, extraNegatives) {
   try {
     const prompt_data = parsePromptStringWithCoordinates(prompt2);
     console.log("[CharacterPrompt] \u89E3\u6790\u540E\u7684 prompt_data:", prompt_data);
-    const defaultCharacterSettings2 = extension_settings31[extensionName];
-    const characterPresets = defaultCharacterSettings2.characterPresets || {};
-    const outfitPresets = defaultCharacterSettings2.outfitPresets || {};
-    const characterEnablePresetId = defaultCharacterSettings2.characterEnablePresetId;
-    const characterCommonPresetId = defaultCharacterSettings2.characterCommonPresetId;
-    const outfitEnablePresetId = defaultCharacterSettings2.outfitEnablePresetId;
-    const enabledCharacters = characterEnablePresetId && defaultCharacterSettings2.characterEnablePresets?.[characterEnablePresetId]?.characters || [];
-    const commonCharacters = characterCommonPresetId && defaultCharacterSettings2.characterCommonPresets?.[characterCommonPresetId]?.characters || [];
-    const enabledOutfits = outfitEnablePresetId && defaultCharacterSettings2.outfitEnablePresets?.[outfitEnablePresetId]?.outfits || [];
-    const characterOutfits = enabledCharacters.flatMap((charId) => characterPresets[charId]?.outfits || []);
-    const allAvailableOutfits = [.../* @__PURE__ */ new Set([...enabledOutfits, ...characterOutfits])];
+    const { characterPresets, outfitPresets, enabledCharacters, commonCharacters, enabledOutfits, allAvailableOutfits } = promptReferences(library);
     const charIds = getSortedCharacterIds(prompt_data);
     for (const i of charIds) {
       const promptKey = `Character ${i} Prompt`;
@@ -38396,7 +35766,7 @@ function processMultiCharacterPrompt(prompt2) {
   } catch (error) {
     console.error("[CharacterPrompt] \u5206\u89D2\u8272\u6A21\u5F0F\u5904\u7406\u5931\u8D25:", error);
     console.log("[CharacterPrompt] \u964D\u7EA7\u5230\u975E\u5206\u89D2\u8272\u6A21\u5F0F");
-    return processCharacterPrompt(prompt2.replace("Scene Composition", "SceneComposition"));
+    return processCharacterPrompt(prompt2.replace("Scene Composition", "SceneComposition"), library, extraNegatives);
   }
 }
 function reconstructPromptString(prompt_data) {
@@ -38441,157 +35811,12 @@ var init_characterprompt = __esm({
 
 
 function setupCharacterEnableControls(container) {
-  loadCharacterEnablePresetList();
-  container.find("#character_enable_preset_id").on("change", loadCharacterEnablePreset);
-  container.find("#character_enable_new").on("click", createNewCharacterEnablePreset);
-  container.find("#character_enable_rename").on("click", renameCharacterEnablePreset);
-  container.find("#character_enable_update").on("click", updateCharacterEnablePreset);
-  container.find("#character_enable_save_as").on("click", saveCharacterEnablePresetAs);
-  container.find("#character_enable_export").on("click", exportCharacterEnablePreset);
-  container.find("#character_enable_export_all").on("click", exportAllCharacterEnablePresets);
-  container.find("#character_enable_import").on("click", importCharacterEnablePreset);
-  container.find("#character_enable_delete").on("click", deleteCharacterEnablePreset);
-  container.find("#character_enable_check").on("click", checkCharacterList);
   container.find("#character_enable_test").on("click", testCharacterTrigger);
   container.find("#character_list_test").on("click", testCharacterListTrigger);
-  container.find("#character_enable_add").on("click", addCharacterFromSelector);
-  container.find("#character_enable_refresh").on("click", loadCharacterSelector);
-  container.find("#character_enable_bind_current_btn").on("click", () => {
-    const conet = getContext10();
-    if (conet && conet.name2) {
-      $("#character_enable_bind_card").val(conet.name2);
-      updateCharacterEnablePreset();
-    } else {
-      toastr.warning("\u672A\u80FD\u83B7\u53D6\u5F53\u524D\u89D2\u8272\u5361\u540D\u79F0\uFF0C\u8BF7\u786E\u4FDD\u5DF2\u6253\u5F00\u67D0\u4E2A\u89D2\u8272\u7684\u804A\u5929\u3002");
-    }
-  });
-  container.find("#character_enable_bind_current_chat_btn").on("click", () => {
-    const conet = getContext10();
-    if (conet && conet.chatId) {
-      $("#character_enable_bind_chat").val(conet.chatId);
-      updateCharacterEnablePreset();
-    } else {
-      toastr.warning("\u672A\u80FD\u83B7\u53D6\u5F53\u524D\u804A\u5929\u8BB0\u5F55ID\uFF0C\u8BF7\u786E\u4FDD\u5DF2\u6253\u5F00\u67D0\u4E2A\u89D2\u8272\u7684\u804A\u5929\u3002");
-    }
-  });
-  loadCharacterEnablePreset();
-  loadCharacterSelector();
 }
-function loadCharacterEnablePresetList() {
-  const settings3 = extension_settings32[extensionName];
-  const select = document.getElementById("character_enable_preset_id");
-  if (!select) return;
-  select.innerHTML = "";
-  for (const presetName in settings3.characterEnablePresets) {
-    const option = document.createElement("option");
-    option.value = presetName;
-    option.textContent = presetName;
-    select.add(option);
-  }
-  select.value = settings3.characterEnablePresetId;
-}
-function loadCharacterEnablePreset() {
-  const settings3 = extension_settings32[extensionName];
-  const select = document.getElementById("character_enable_preset_id");
-  if (!select) return;
-  const presetId = select.value;
-  settings3.characterEnablePresetId = presetId;
-  const preset = settings3.characterEnablePresets[presetId];
-  if (preset) normalizeCharacterEnablePreset(preset);
-  const textarea = document.getElementById("character_enable_list");
-  const bindCardInput = document.getElementById("character_enable_bind_card");
-  const bindChatInput = document.getElementById("character_enable_bind_chat");
-  if (textarea && preset) {
-    textarea.value = (preset.characters || []).map((entry) => entry.characterPresetName).join("\n");
-  }
-  if (bindCardInput && preset) {
-    bindCardInput.value = preset.bindCharacterCard || "";
-  }
-  if (bindChatInput && preset) {
-    bindChatInput.value = preset.bindChatId || "";
-  }
-  saveSettingsDebounced23();
-}
-function updateCharacterEnablePreset() {
-  const settings3 = extension_settings32[extensionName];
+
+function updateCharacterEntries(settings3, characterNames) {
   const presetId = settings3.characterEnablePresetId;
-  if (!presetId || !settings3.characterEnablePresets[presetId]) {
-    toastr.warning('\u6CA1\u6709\u6D3B\u52A8\u7684\u89D2\u8272\u542F\u7528\u9884\u8BBE\u53EF\u4FDD\u5B58\u3002\u8BF7\u5148"\u53E6\u5B58\u4E3A"\u4E00\u4E2A\u65B0\u9884\u8BBE\u3002');
-    return;
-  }
-  saveCurrentCharacterEnableData(presetId);
-  toastr.success(`\u89D2\u8272\u542F\u7528\u9884\u8BBE "${presetId}" \u5DF2\u4FDD\u5B58`);
-}
-function saveCharacterEnablePresetAs() {
-  stylInput("\u8BF7\u8F93\u5165\u65B0\u89D2\u8272\u542F\u7528\u9884\u8BBE\u7684\u540D\u79F0").then((result) => {
-    if (result && result.trim() !== "") {
-      const settings3 = extension_settings32[extensionName];
-      saveCurrentCharacterEnableData(result);
-      settings3.characterEnablePresetId = result;
-      loadCharacterEnablePresetList();
-      alert(`\u89D2\u8272\u542F\u7528\u9884\u8BBE "${result}" \u5DF2\u4FDD\u5B58\u3002`);
-    }
-  });
-}
-function createNewCharacterEnablePreset() {
-  stylInput("\u8BF7\u8F93\u5165\u65B0\u89D2\u8272\u542F\u7528\u9884\u8BBE\u7684\u540D\u79F0").then((result) => {
-    if (result && result.trim() !== "") {
-      const settings3 = extension_settings32[extensionName];
-      if (settings3.characterEnablePresets[result]) {
-        alert(`\u89D2\u8272\u542F\u7528\u9884\u8BBE "${result}" \u5DF2\u5B58\u5728\uFF0C\u8BF7\u4F7F\u7528\u5176\u4ED6\u540D\u79F0\u3002`);
-        return;
-      }
-      settings3.characterEnablePresets[result] = {
-        characters: [],
-        bindCharacterCard: "",
-        bindChatId: ""
-      };
-      settings3.characterEnablePresetId = result;
-      saveSettingsDebounced23();
-      loadCharacterEnablePresetList();
-      loadCharacterEnablePreset();
-      toastr.success(`\u7A7A\u767D\u89D2\u8272\u542F\u7528\u9884\u8BBE "${result}" \u5DF2\u521B\u5EFA\u3002`);
-    }
-  });
-}
-function renameCharacterEnablePreset() {
-  const settings3 = extension_settings32[extensionName];
-  const currentName = settings3.characterEnablePresetId;
-  if (!currentName || !settings3.characterEnablePresets[currentName]) {
-    alert("\u6CA1\u6709\u6D3B\u52A8\u7684\u89D2\u8272\u542F\u7528\u9884\u8BBE\u53EF\u91CD\u547D\u540D\u3002");
-    return;
-  }
-  if (currentName === "\u9ED8\u8BA4\u542F\u7528\u5217\u8868") {
-    alert("\u9ED8\u8BA4\u9884\u8BBE\u4E0D\u80FD\u91CD\u547D\u540D\u3002");
-    return;
-  }
-  stylInput("\u8BF7\u8F93\u5165\u65B0\u7684\u89D2\u8272\u542F\u7528\u9884\u8BBE\u540D\u79F0", currentName).then((newName) => {
-    if (newName && newName.trim() !== "" && newName !== currentName) {
-      if (settings3.characterEnablePresets[newName]) {
-        alert("\u8BE5\u540D\u79F0\u5DF2\u5B58\u5728\uFF0C\u8BF7\u6362\u4E00\u4E2A\u540D\u79F0\u3002");
-        return;
-      }
-      settings3.characterEnablePresets[newName] = settings3.characterEnablePresets[currentName];
-      delete settings3.characterEnablePresets[currentName];
-      settings3.characterEnablePresetId = newName;
-      saveSettingsDebounced23();
-      loadCharacterEnablePresetList();
-      try {
-        if (typeof window.loadSilterTavernChatu8Settings === "function") {
-          window.loadSilterTavernChatu8Settings();
-        }
-      } catch (error) {
-        console.warn("Failed to refresh UI after renaming preset:", error);
-      }
-      toastr.success(`\u89D2\u8272\u542F\u7528\u9884\u8BBE\u5DF2\u91CD\u547D\u540D\u4E3A "${newName}"`);
-    }
-  });
-}
-function saveCurrentCharacterEnableData(presetId) {
-  const settings3 = extension_settings32[extensionName];
-  const textarea = document.getElementById("character_enable_list");
-  if (!textarea) return;
-  const characterNames = textarea.value.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
   const previousEntries = Array.isArray(settings3.characterEnablePresets[presetId]?.characters) ? settings3.characterEnablePresets[presetId].characters.map(normalizeCharacterEnableEntry) : [];
   const previousByName = new Map(previousEntries.map((entry) => [entry.characterPresetName, entry]));
   const characters = characterNames.map((characterPresetName) => {
@@ -38612,28 +35837,13 @@ function saveCurrentCharacterEnableData(presetId) {
       audioDescription: oldEntry.audioDescription || audioMedia?.description || ""
     };
   });
-  const bindCardInput = document.getElementById("character_enable_bind_card");
-  const bindCharacterCard = bindCardInput ? bindCardInput.value.trim() : "";
-  const bindChatInput = document.getElementById("character_enable_bind_chat");
-  const bindChatId = bindChatInput ? bindChatInput.value.trim() : "";
-  settings3.characterEnablePresets[presetId] = normalizeCharacterEnablePreset({
-    ...settings3.characterEnablePresets[presetId] || {},
-    characters,
-    bindCharacterCard,
-    bindChatId
-  });
-  saveSettingsDebounced23();
-}
-function getCharacterEnableInputCharacters() {
-  const textarea = document.getElementById("character_enable_list");
-  if (!textarea) return [];
-  return textarea.value.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
+  settings3.characterEnablePresets[presetId].characters = characters;
 }
 function escapeTestHtml(value) {
   return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 function testCharacterTrigger() {
-  const settings3 = extension_settings32[extensionName];
+  const settings3 = getChatCharacters();
   const input = document.getElementById("character_enable_test_input");
   const resultDiv = document.getElementById("character_enable_test_result");
   const contentDiv = document.getElementById("character_enable_test_content");
@@ -38643,12 +35853,7 @@ function testCharacterTrigger() {
     alert("\u8BF7\u5148\u8F93\u5165\u8981\u6D4B\u8BD5\u7684\u89E6\u53D1\u8BCD");
     return;
   }
-  const testCharacters = getCharacterEnableInputCharacters();
-  const select = document.getElementById("character_enable_preset_id");
-  const currentPresetId = select?.value || settings3.characterEnablePresetId || "\u9ED8\u8BA4\u542F\u7528\u5217\u8868";
-  const originalPresetId = settings3.characterEnablePresetId;
-  const hadPreset = Object.prototype.hasOwnProperty.call(settings3.characterEnablePresets, currentPresetId);
-  const originalPreset = hadPreset ? JSON.parse(JSON.stringify(settings3.characterEnablePresets[currentPresetId])) : null;
+  const testCharacters = settings3.characterEnablePresets[settings3.characterEnablePresetId].characters;
   const formatLabelMap = {
     "plain": "\u7EAF\u540D\u5B57",
     "legacy-character": "\u65E7\u683C\u5F0F\u89D2\u8272\u6807\u8BB0",
@@ -38664,7 +35869,7 @@ function testCharacterTrigger() {
       case "common":
         return '<span style="color: #f0ad4e;">\u901A\u7528\u5217\u8868 <strong>\uFF08\u672A\u542F\u7528\uFF09</strong></span>';
       case "fallback-all":
-        return '<span style="color: #dc3545;"><strong>\u672A\u542F\u7528</strong>\uFF08\u5168\u5C40\u515C\u5E95\u547D\u4E2D\uFF09</span>';
+        return '<span style="color: var(--st-chatu8-danger-primary)">未启用（会话内其他预设）</span>';
       default:
         return '<span style="color: #dc3545;">\u672A\u77E5</span>';
     }
@@ -38674,11 +35879,6 @@ function testCharacterTrigger() {
   let singleResult = null;
   let errorMessage = "";
   try {
-    settings3.characterEnablePresetId = currentPresetId;
-    settings3.characterEnablePresets[currentPresetId] = {
-      ...hadPreset ? settings3.characterEnablePresets[currentPresetId] : {},
-      characters: testCharacters
-    };
     if (hasMultipleSegments) {
       segmentResults = inspectCharacterPromptTriggers(rawInput);
     } else {
@@ -38687,13 +35887,6 @@ function testCharacterTrigger() {
   } catch (error) {
     errorMessage = error?.message || String(error);
     console.error("[CharacterEnable] Trigger test failed:", error);
-  } finally {
-    if (hadPreset) {
-      settings3.characterEnablePresets[currentPresetId] = originalPreset;
-    } else {
-      delete settings3.characterEnablePresets[currentPresetId];
-    }
-    settings3.characterEnablePresetId = originalPresetId;
   }
   let html = "";
   if (errorMessage) {
@@ -38741,7 +35934,6 @@ function testCharacterTrigger() {
   $(resultDiv).show();
 }
 function testCharacterListTrigger() {
-  const settings3 = extension_settings32[extensionName];
   const input = document.getElementById("character_list_test_input");
   const resultDiv = document.getElementById("character_list_test_result");
   const contentDiv = document.getElementById("character_list_test_content");
@@ -38751,31 +35943,13 @@ function testCharacterListTrigger() {
     alert("\u8BF7\u5148\u7C98\u8D34\u8981\u6D4B\u8BD5\u7684\u89E6\u53D1\u6587\u672C");
     return;
   }
-  const testCharacters = getCharacterEnableInputCharacters();
-  const select = document.getElementById("character_enable_preset_id");
-  const currentPresetId = select?.value || settings3.characterEnablePresetId || "\u9ED8\u8BA4\u542F\u7528\u5217\u8868";
-  const originalPresetId = settings3.characterEnablePresetId;
-  const hadPreset = Object.prototype.hasOwnProperty.call(settings3.characterEnablePresets, currentPresetId);
-  const originalPreset = hadPreset ? JSON.parse(JSON.stringify(settings3.characterEnablePresets[currentPresetId])) : null;
   let inspectResult = null;
   let errorMessage = "";
   try {
-    settings3.characterEnablePresetId = currentPresetId;
-    settings3.characterEnablePresets[currentPresetId] = {
-      ...hadPreset ? settings3.characterEnablePresets[currentPresetId] : {},
-      characters: testCharacters
-    };
     inspectResult = inspectCharacterListTrigger(rawInput);
   } catch (error) {
     errorMessage = error?.message || String(error);
     console.error("[CharacterEnable] List trigger test failed:", error);
-  } finally {
-    if (hadPreset) {
-      settings3.characterEnablePresets[currentPresetId] = originalPreset;
-    } else {
-      delete settings3.characterEnablePresets[currentPresetId];
-    }
-    settings3.characterEnablePresetId = originalPresetId;
   }
   let html = "";
   if (errorMessage) {
@@ -38821,1366 +35995,15 @@ function testCharacterListTrigger() {
   contentDiv.innerHTML = html;
   $(resultDiv).show();
 }
-function deleteCharacterEnablePreset() {
-  const settings3 = extension_settings32[extensionName];
-  const presetId = document.getElementById("character_enable_preset_id")?.value;
-  if (presetId === "\u9ED8\u8BA4\u542F\u7528\u5217\u8868") {
-    alert("\u9ED8\u8BA4\u9884\u8BBE\u4E0D\u80FD\u5220\u9664");
-    return;
-  }
-  stylishConfirm("\u662F\u5426\u786E\u5B9A\u5220\u9664\u8BE5\u89D2\u8272\u542F\u7528\u9884\u8BBE").then((result) => {
-    if (result) {
-      delete settings3.characterEnablePresets[presetId];
-      settings3.characterEnablePresetId = "\u9ED8\u8BA4\u542F\u7528\u5217\u8868";
-      loadCharacterEnablePresetList();
-      loadCharacterEnablePreset();
-      saveSettingsDebounced23();
-    }
-  });
-}
-async function appendCharacterMediaToExport(dataToExport) {
-  const imageIds = /* @__PURE__ */ new Set();
-  const audioIds = /* @__PURE__ */ new Set();
-  for (const preset of Object.values(dataToExport.characterEnablePresets || {})) {
-    normalizeCharacterEnablePreset(preset);
-    for (const entry of preset.characters || []) {
-      if (entry.imageFileId) imageIds.add(entry.imageFileId);
-      if (entry.audioFileId) audioIds.add(entry.audioFileId);
-    }
-  }
-  for (const character of Object.values(dataToExport.characters || {})) {
-    normalizeCharacterPreset(character);
-    (character.photoMedia || []).forEach((item) => imageIds.add(item.id));
-    (character.photoImageIds || []).forEach((id) => imageIds.add(id));
-    (character.audioMedia || []).forEach((item) => audioIds.add(item.id));
-  }
-  for (const outfit of Object.values(dataToExport.outfits || {})) {
-    (outfit.photoImageIds || []).forEach((id) => imageIds.add(id));
-    if (outfit.photoImageId) imageIds.add(outfit.photoImageId);
-  }
-  if (imageIds.size > 0) {
-    dataToExport.images = {};
-    for (const imageId of imageIds) {
-      try {
-        const imageData = await getConfigImage(imageId);
-        if (imageData) dataToExport.images[imageId] = imageData;
-      } catch (error) {
-        console.error(`[CharacterEnable] \u83B7\u53D6\u56FE\u7247 ${imageId} \u5931\u8D25:`, error);
-      }
-    }
-  }
-  if (audioIds.size > 0) {
-    dataToExport.audio = {};
-    for (const audioId of audioIds) {
-      try {
-        const file = await getConfigAudio(audioId);
-        const reader = new FileReader();
-        dataToExport.audio[audioId] = await new Promise((resolve, reject) => {
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(file.data);
-        });
-      } catch (error) {
-        console.error(`[CharacterEnable] \u83B7\u53D6\u97F3\u9891 ${audioId} \u5931\u8D25:`, error);
-      }
-    }
-  }
-}
-function collectCharacterMediaAttachmentIds(enablePresets, characters = {}, outfits = {}) {
-  const imageIds = /* @__PURE__ */ new Set();
-  const audioIds = /* @__PURE__ */ new Set();
-  for (const preset of Object.values(enablePresets || {})) {
-    for (const rawEntry of preset?.characters || []) {
-      const entry = normalizeCharacterEnableEntry(rawEntry);
-      if (entry.imageFileId) imageIds.add(entry.imageFileId);
-      if (entry.audioFileId) audioIds.add(entry.audioFileId);
-    }
-  }
-  for (const character of Object.values(characters || {})) {
-    for (const item of character?.photoMedia || []) {
-      if (item?.id) imageIds.add(item.id);
-    }
-    for (const id of character?.photoImageIds || []) {
-      if (id) imageIds.add(id);
-    }
-    for (const item of character?.audioMedia || []) {
-      if (item?.id) audioIds.add(item.id);
-    }
-  }
-  for (const outfit of Object.values(outfits || {})) {
-    for (const id of outfit?.photoImageIds || []) {
-      if (id) imageIds.add(id);
-    }
-    if (outfit?.photoImageId) imageIds.add(outfit.photoImageId);
-  }
-  return { imageIds, audioIds };
-}
-async function importCharacterMediaAttachments(importedData, enablePresets, characters, outfits) {
-  const imageIdMapping = {};
-  const audioIdMapping = {};
-  let importedImagesCount = 0;
-  let importedAudioCount = 0;
-  const { imageIds, audioIds } = collectCharacterMediaAttachmentIds(enablePresets, characters, outfits);
-  for (const [oldId, imageData] of Object.entries(importedData.images || {})) {
-    if (!imageIds.has(oldId)) continue;
-    try {
-      imageIdMapping[oldId] = await saveConfigImage(imageData);
-      importedImagesCount++;
-    } catch (error) {
-      console.error(`[CharacterEnable] \u5BFC\u5165\u56FE\u7247 ${oldId} \u5931\u8D25:`, error);
-    }
-  }
-  for (const [oldId, audioData] of Object.entries(importedData.audio || {})) {
-    if (!audioIds.has(oldId)) continue;
-    try {
-      audioIdMapping[oldId] = await saveConfigAudio(audioData);
-      importedAudioCount++;
-    } catch (error) {
-      console.error(`[CharacterEnable] \u5BFC\u5165\u97F3\u9891 ${oldId} \u5931\u8D25:`, error);
-    }
-  }
-  return { imageIdMapping, audioIdMapping, importedImagesCount, importedAudioCount };
-}
-function remapImportedCharacterMedia(enablePresets, characters, outfits, imageIdMapping, audioIdMapping) {
-  for (const preset of Object.values(enablePresets || {})) {
-    normalizeCharacterEnablePreset(preset);
-    preset.characters = preset.characters.map((entry) => ({
-      ...entry,
-      imageFileId: entry.imageFileId ? imageIdMapping[entry.imageFileId] || entry.imageFileId : null,
-      audioFileId: entry.audioFileId ? audioIdMapping[entry.audioFileId] || entry.audioFileId : null
-    }));
-  }
-  for (const character of Object.values(characters || {})) {
-    normalizeCharacterPreset(character);
-    character.photoImageIds = (character.photoImageIds || []).map((id) => imageIdMapping[id] || id);
-    character.photoMedia = (character.photoMedia || []).map((item) => ({
-      ...item,
-      id: imageIdMapping[item.id] || item.id
-    }));
-    character.audioMedia = (character.audioMedia || []).map((item) => ({
-      ...item,
-      id: audioIdMapping[item.id] || item.id
-    }));
-    if (character.selectedPhotoId) character.selectedPhotoId = imageIdMapping[character.selectedPhotoId] || character.selectedPhotoId;
-    if (character.selectedAudioId) character.selectedAudioId = audioIdMapping[character.selectedAudioId] || character.selectedAudioId;
-  }
-  for (const outfit of Object.values(outfits || {})) {
-    outfit.photoImageIds = (outfit.photoImageIds || []).map((id) => imageIdMapping[id] || id);
-    if (outfit.photoImageId) outfit.photoImageId = imageIdMapping[outfit.photoImageId] || outfit.photoImageId;
-  }
-}
-async function exportCharacterEnablePreset() {
-  const settings3 = extension_settings32[extensionName];
-  const presetId = settings3.characterEnablePresetId;
-  const preset = settings3.characterEnablePresets[presetId];
-  if (!preset) {
-    alert("\u6CA1\u6709\u9009\u4E2D\u7684\u89D2\u8272\u542F\u7528\u9884\u8BBE\u53EF\u5BFC\u51FA\u3002");
-    return;
-  }
-  const relatedCharacters = (preset.characters || []).map((entry) => normalizeCharacterEnableEntry(entry));
-  let dataToExport = {
-    characterEnablePresets: { [presetId]: preset }
-  };
-  if (relatedCharacters.length > 0) {
-    const charNames = relatedCharacters.map((entry) => entry.characterPresetName);
-    const charDisplay = formatListForDialog(charNames, 8, "\u89D2\u8272");
-    const confirmMessage = `\u68C0\u6D4B\u5230\u8BE5\u5217\u8868\u5305\u542B ${relatedCharacters.length} \u4E2A\u89D2\u8272${charDisplay}
-
-\u662F\u5426\u4E00\u8D77\u5BFC\u51FA\u76F8\u5173\u89D2\u8272?`;
-    const includeCharacters = await stylishConfirm(confirmMessage);
-    if (includeCharacters) {
-      dataToExport.characters = {};
-      relatedCharacters.forEach((entry) => {
-        const charName = entry.characterPresetName;
-        if (settings3.characterPresets[charName]) {
-          const charPreset = settings3.characterPresets[charName];
-          dataToExport.characters[charName] = charPreset;
-          const charOutfits = charPreset.outfits || [];
-          if (charOutfits.length > 0) {
-            if (!dataToExport.outfits) {
-              dataToExport.outfits = {};
-            }
-            charOutfits.forEach((outfitName) => {
-              if (settings3.outfitPresets[outfitName]) {
-                dataToExport.outfits[outfitName] = settings3.outfitPresets[outfitName];
-              }
-            });
-          }
-        }
-      });
-    }
-  }
-  await appendCharacterMediaToExport(dataToExport);
-  dataToExport = await encryptExportData(dataToExport);
-  const dataStr = JSON.stringify(dataToExport, null, 2);
-  const blob = new Blob([dataStr], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `st-chatu8-\u89D2\u8272\u542F\u7528\u5217\u8868-${presetId}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-async function exportAllCharacterEnablePresets() {
-  const settings3 = extension_settings32[extensionName];
-  if (!settings3.characterEnablePresets || Object.keys(settings3.characterEnablePresets).length === 0) {
-    alert("\u6CA1\u6709\u89D2\u8272\u542F\u7528\u9884\u8BBE\u53EF\u5BFC\u51FA\u3002");
-    return;
-  }
-  const allCharacters = /* @__PURE__ */ new Set();
-  const allOutfits = /* @__PURE__ */ new Set();
-  for (const presetName in settings3.characterEnablePresets) {
-    const preset = settings3.characterEnablePresets[presetName];
-    const characters = (preset.characters || []).map((entry) => normalizeCharacterEnableEntry(entry));
-    characters.forEach((entry) => {
-      const charName = entry.characterPresetName;
-      allCharacters.add(charName);
-      if (settings3.characterPresets[charName]) {
-        const charOutfits = settings3.characterPresets[charName].outfits || [];
-        charOutfits.forEach((outfitName) => allOutfits.add(outfitName));
-      }
-    });
-  }
-  let dataToExport = {
-    characterEnablePresets: settings3.characterEnablePresets
-  };
-  if (allCharacters.size > 0) {
-    const charArray = Array.from(allCharacters);
-    const charDisplay = formatListForDialog(charArray, 8, "\u89D2\u8272");
-    const confirmMessage = `\u68C0\u6D4B\u5230\u6240\u6709\u5217\u8868\u5171\u5305\u542B ${allCharacters.size} \u4E2A\u4E0D\u540C\u7684\u89D2\u8272${charDisplay}
-
-\u662F\u5426\u4E00\u8D77\u5BFC\u51FA\u76F8\u5173\u89D2\u8272?`;
-    const includeCharacters = await stylishConfirm(confirmMessage);
-    if (includeCharacters) {
-      dataToExport.characters = {};
-      allCharacters.forEach((charName) => {
-        if (settings3.characterPresets[charName]) {
-          dataToExport.characters[charName] = settings3.characterPresets[charName];
-        }
-      });
-      if (allOutfits.size > 0) {
-        const outfitArray = Array.from(allOutfits);
-        const outfitDisplay = formatListForDialog(outfitArray, 8, "\u670D\u88C5");
-        const confirmOutfits = `\u540C\u65F6\u68C0\u6D4B\u5230\u8FD9\u4E9B\u89D2\u8272\u5305\u542B ${allOutfits.size} \u4E2A\u4E0D\u540C\u7684\u670D\u88C5${outfitDisplay}
-
-\u662F\u5426\u4E5F\u4E00\u8D77\u5BFC\u51FA?`;
-        const includeOutfits = await stylishConfirm(confirmOutfits);
-        if (includeOutfits) {
-          dataToExport.outfits = {};
-          allOutfits.forEach((outfitName) => {
-            if (settings3.outfitPresets[outfitName]) {
-              dataToExport.outfits[outfitName] = settings3.outfitPresets[outfitName];
-            }
-          });
-        }
-      }
-    }
-  }
-  await appendCharacterMediaToExport(dataToExport);
-  dataToExport = await encryptExportData(dataToExport);
-  const dataStr = JSON.stringify(dataToExport, null, 2);
-  const blob = new Blob([dataStr], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "st-chatu8-\u89D2\u8272\u542F\u7528\u5217\u8868-\u5168\u90E8.json";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-function importCharacterEnablePreset() {
-  const settings3 = extension_settings32[extensionName];
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = ".json";
-  input.onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async (readerEvent) => {
-      try {
-        let importedData = JSON.parse(readerEvent.target.result);
-        importedData = decryptImportData(importedData);
-        let enablePresetsToImport = {};
-        let charactersToImport = {};
-        let outfitsToImport = {};
-        if (importedData.characterEnablePresets) {
-          enablePresetsToImport = importedData.characterEnablePresets;
-          charactersToImport = importedData.characters || {};
-          outfitsToImport = importedData.outfits || {};
-        } else {
-          enablePresetsToImport = importedData;
-        }
-        if (Array.isArray(charactersToImport)) {
-          const temp = {};
-          charactersToImport.forEach((item, idx) => {
-            if (typeof item === "string" && item.trim()) {
-              temp[item.trim()] = { nameCN: item.trim() };
-            } else if (item && typeof item === "object") {
-              const name = item.nameCN || item.nameEN || `\u89D2\u8272_${idx + 1}`;
-              temp[name] = item;
-            }
-          });
-          charactersToImport = temp;
-        } else if (charactersToImport && typeof charactersToImport === "object") {
-          const temp = {};
-          for (const [k, v] of Object.entries(charactersToImport)) {
-            if (typeof v === "string" && v.trim()) {
-              temp[v.trim()] = { nameCN: v.trim() };
-            } else if (v && typeof v === "object") {
-              temp[k] = v;
-            }
-          }
-          charactersToImport = temp;
-        } else {
-          charactersToImport = {};
-        }
-        let importCharacters = false;
-        if (Object.keys(charactersToImport).length > 0) {
-          const characterNames = Object.keys(charactersToImport);
-          const characterDisplay = formatListForDialog(characterNames, 8, "\u89D2\u8272");
-          const confirmMessage = `\u68C0\u6D4B\u5230 ${characterNames.length} \u4E2A\u76F8\u5173\u89D2\u8272${characterDisplay}
-
-\u662F\u5426\u4E00\u8D77\u5BFC\u5165?`;
-          importCharacters = await stylishConfirm(confirmMessage);
-        }
-        const mediaCharacters = importCharacters ? charactersToImport : {};
-        const mediaOutfits = importCharacters ? outfitsToImport : {};
-        const {
-          imageIdMapping,
-          audioIdMapping,
-          importedImagesCount,
-          importedAudioCount
-        } = await importCharacterMediaAttachments(
-          importedData,
-          enablePresetsToImport,
-          mediaCharacters,
-          mediaOutfits
-        );
-        remapImportedCharacterMedia(
-          enablePresetsToImport,
-          charactersToImport,
-          outfitsToImport,
-          imageIdMapping,
-          audioIdMapping
-        );
-        let newEnablePresetsCount = 0;
-        for (const key in enablePresetsToImport) {
-          if (enablePresetsToImport.hasOwnProperty(key)) {
-            if (!settings3.characterEnablePresets.hasOwnProperty(key)) {
-              newEnablePresetsCount++;
-            }
-            settings3.characterEnablePresets[key] = enablePresetsToImport[key];
-          }
-        }
-        let newCharactersCount = 0;
-        let newOutfitsCount = 0;
-        if (importCharacters) {
-          for (const key in charactersToImport) {
-            if (charactersToImport.hasOwnProperty(key)) {
-              if (!settings3.characterPresets.hasOwnProperty(key)) {
-                newCharactersCount++;
-              }
-              settings3.characterPresets[key] = charactersToImport[key];
-            }
-          }
-          for (const key in outfitsToImport) {
-            if (outfitsToImport.hasOwnProperty(key)) {
-              if (!settings3.outfitPresets.hasOwnProperty(key)) {
-                newOutfitsCount++;
-              }
-              settings3.outfitPresets[key] = outfitsToImport[key];
-            }
-          }
-        }
-        saveSettingsDebounced23();
-        loadCharacterEnablePresetList();
-        if (importCharacters) {
-          loadCharacterPresetList();
-          loadOutfitPresetList();
-        }
-        const firstImportedKey = Object.keys(enablePresetsToImport)[0];
-        if (firstImportedKey) {
-          settings3.characterEnablePresetId = firstImportedKey;
-          const select = document.getElementById("character_enable_preset_id");
-          if (select) select.value = firstImportedKey;
-          loadCharacterEnablePreset();
-        }
-        let message = `\u6210\u529F\u5BFC\u5165 ${Object.keys(enablePresetsToImport).length} \u4E2A\u89D2\u8272\u542F\u7528\u9884\u8BBE\uFF0C\u5176\u4E2D ${newEnablePresetsCount} \u4E2A\u662F\u5168\u65B0\u7684\u3002`;
-        if (importCharacters) {
-          message += `
-\u540C\u65F6\u5BFC\u5165 ${Object.keys(charactersToImport).length} \u4E2A\u89D2\u8272\u9884\u8BBE(${newCharactersCount} \u4E2A\u5168\u65B0)`;
-          message += `\u548C ${Object.keys(outfitsToImport).length} \u4E2A\u670D\u88C5\u9884\u8BBE(${newOutfitsCount} \u4E2A\u5168\u65B0)\u3002`;
-        }
-        if (importedImagesCount > 0) message += `
-\u540C\u65F6\u5BFC\u5165 ${importedImagesCount} \u5F20\u56FE\u7247\u3002`;
-        if (importedAudioCount > 0) message += `
-\u540C\u65F6\u5BFC\u5165 ${importedAudioCount} \u6761\u97F3\u9891\u3002`;
-        alert(message);
-      } catch (err) {
-        alert("\u5BFC\u5165\u5931\u8D25\uFF0C\u8BF7\u786E\u4FDD\u6587\u4EF6\u662F\u6B63\u786E\u7684JSON\u683C\u5F0F\u3002\n\u9519\u8BEF\u4FE1\u606F: " + err.message);
-        console.error("Error importing character enable presets:", err);
-      }
-    };
-    reader.readAsText(file);
-  };
-  input.click();
-}
-function loadCharacterSelector() {
-  const settings3 = extension_settings32[extensionName];
-  const select = document.getElementById("character_enable_selector");
-  if (!select) return;
-  select.innerHTML = '<option value="">-- \u9009\u62E9\u89D2\u8272 --</option>';
-  for (const presetName in settings3.characterPresets) {
-    const option = document.createElement("option");
-    option.value = presetName;
-    option.textContent = presetName;
-    select.add(option);
-  }
-}
-function addCharacterFromSelector() {
-  const select = document.getElementById("character_enable_selector");
-  const textarea = document.getElementById("character_enable_list");
-  if (!select || !textarea) return;
-  const selectedCharacter = select.value;
-  if (!selectedCharacter) {
-    alert("\u8BF7\u5148\u9009\u62E9\u4E00\u4E2A\u89D2\u8272");
-    return;
-  }
-  const currentText = textarea.value.trim();
-  const lines = currentText ? currentText.split("\n") : [];
-  if (lines.includes(selectedCharacter)) {
-    alert("\u8BE5\u89D2\u8272\u5DF2\u5728\u5217\u8868\u4E2D");
-    return;
-  }
-  lines.push(selectedCharacter);
-  textarea.value = lines.join("\n");
-}
-function checkCharacterList() {
-  const settings3 = extension_settings32[extensionName];
-  const textarea = document.getElementById("character_enable_list");
-  const resultDiv = document.getElementById("character_enable_check_result");
-  const contentDiv = document.getElementById("character_enable_check_content");
-  if (!textarea || !resultDiv || !contentDiv) return;
-  const inputCharacters = textarea.value.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
-  if (inputCharacters.length === 0) {
-    alert("\u8BF7\u5148\u8F93\u5165\u89D2\u8272\u540D\u79F0");
-    return;
-  }
-  const availableCharacters = /* @__PURE__ */ new Set();
-  for (const presetName in settings3.characterPresets) {
-    availableCharacters.add(presetName);
-  }
-  const results = {
-    found: [],
-    notFound: []
-  };
-  inputCharacters.forEach((char) => {
-    if (availableCharacters.has(char)) {
-      results.found.push(char);
-    } else {
-      results.notFound.push(char);
-    }
-  });
-  let html = '<div style="margin-bottom: 10px;">';
-  html += `<strong>\u603B\u8BA1\uFF1A</strong>${inputCharacters.length} \u4E2A\u89D2\u8272`;
-  html += `<br><strong>\u627E\u5230\uFF1A</strong>${results.found.length} \u4E2A`;
-  html += `<br><strong>\u672A\u627E\u5230\uFF1A</strong>${results.notFound.length} \u4E2A`;
-  html += "</div>";
-  if (results.found.length > 0) {
-    html += '<div style="margin-bottom: 10px;">';
-    html += '<strong style="color: #28a745;">\u2713 \u5DF2\u5B58\u5728\u7684\u89D2\u8272\uFF1A</strong>';
-    html += '<ul style="margin: 5px 0; padding-left: 20px;">';
-    results.found.forEach((char) => {
-      html += `<li>${char}</li>`;
-    });
-    html += "</ul></div>";
-  }
-  if (results.notFound.length > 0) {
-    html += "<div>";
-    html += '<strong style="color: #dc3545;">\u2717 \u672A\u627E\u5230\u7684\u89D2\u8272\uFF1A</strong>';
-    html += '<ul style="margin: 5px 0; padding-left: 20px;">';
-    results.notFound.forEach((char) => {
-      html += `<li>${char}</li>`;
-    });
-    html += "</ul></div>";
-  }
-  contentDiv.innerHTML = html;
-  $(resultDiv).show();
-}
 var init_characterEnable = __esm({
   "utils/settings/character/characterEnable.js"() {
     init_config();
     init_ui_common();
-    init_crypto();
     init_configDatabase();
     init_characterPreset();
-    init_character_config();
     init_outfitPreset();
     init_characterprompt();
     init_worldbook();
-  }
-});
-
-// utils/settings/character/outfitEnable.js
-
-
-function setupOutfitEnableControls(container) {
-  loadOutfitEnablePresetList();
-  container.find("#outfit_enable_preset_id").on("change", loadOutfitEnablePreset);
-  container.find("#outfit_enable_new").on("click", createNewOutfitEnablePreset);
-  container.find("#outfit_enable_rename").on("click", renameOutfitEnablePreset);
-  container.find("#outfit_enable_update").on("click", updateOutfitEnablePreset);
-  container.find("#outfit_enable_save_as").on("click", saveOutfitEnablePresetAs);
-  container.find("#outfit_enable_export").on("click", exportOutfitEnablePreset);
-  container.find("#outfit_enable_export_all").on("click", exportAllOutfitEnablePresets);
-  container.find("#outfit_enable_import").on("click", importOutfitEnablePreset);
-  container.find("#outfit_enable_delete").on("click", deleteOutfitEnablePreset);
-  container.find("#outfit_enable_check").on("click", checkOutfitEnableList);
-  container.find("#outfit_enable_add").on("click", addOutfitFromEnableSelector);
-  container.find("#outfit_enable_refresh").on("click", loadOutfitEnableSelector);
-  loadOutfitEnablePreset();
-  loadOutfitEnableSelector();
-}
-function loadOutfitEnablePresetList() {
-  const settings3 = extension_settings33[extensionName];
-  const select = document.getElementById("outfit_enable_preset_id");
-  if (!select) return;
-  select.innerHTML = "";
-  for (const presetName in settings3.outfitEnablePresets) {
-    const option = document.createElement("option");
-    option.value = presetName;
-    option.textContent = presetName;
-    select.add(option);
-  }
-  select.value = settings3.outfitEnablePresetId;
-}
-function loadOutfitEnablePreset() {
-  const settings3 = extension_settings33[extensionName];
-  const select = document.getElementById("outfit_enable_preset_id");
-  if (!select) return;
-  const presetId = select.value;
-  settings3.outfitEnablePresetId = presetId;
-  const preset = settings3.outfitEnablePresets[presetId];
-  const textarea = document.getElementById("outfit_enable_list");
-  if (textarea && preset) {
-    textarea.value = (preset.outfits || []).join("\n");
-  }
-  saveSettingsDebounced24();
-}
-function updateOutfitEnablePreset() {
-  const settings3 = extension_settings33[extensionName];
-  const presetId = settings3.outfitEnablePresetId;
-  if (!presetId || !settings3.outfitEnablePresets[presetId]) {
-    toastr.warning('\u6CA1\u6709\u6D3B\u52A8\u7684\u901A\u7528\u670D\u88C5\u5217\u8868\u9884\u8BBE\u53EF\u4FDD\u5B58\u3002\u8BF7\u5148"\u53E6\u5B58\u4E3A"\u4E00\u4E2A\u65B0\u9884\u8BBE\u3002');
-    return;
-  }
-  saveCurrentOutfitEnableData(presetId);
-  toastr.success(`\u901A\u7528\u670D\u88C5\u5217\u8868\u9884\u8BBE "${presetId}" \u5DF2\u4FDD\u5B58`);
-}
-function saveOutfitEnablePresetAs() {
-  stylInput("\u8BF7\u8F93\u5165\u65B0\u901A\u7528\u670D\u88C5\u5217\u8868\u9884\u8BBE\u7684\u540D\u79F0").then((result) => {
-    if (result && result.trim() !== "") {
-      const settings3 = extension_settings33[extensionName];
-      saveCurrentOutfitEnableData(result);
-      settings3.outfitEnablePresetId = result;
-      loadOutfitEnablePresetList();
-      alert(`\u901A\u7528\u670D\u88C5\u5217\u8868\u9884\u8BBE "${result}" \u5DF2\u4FDD\u5B58\u3002`);
-    }
-  });
-}
-function createNewOutfitEnablePreset() {
-  stylInput("\u8BF7\u8F93\u5165\u65B0\u901A\u7528\u670D\u88C5\u5217\u8868\u9884\u8BBE\u7684\u540D\u79F0").then((result) => {
-    if (result && result.trim() !== "") {
-      const settings3 = extension_settings33[extensionName];
-      if (settings3.outfitEnablePresets[result]) {
-        alert(`\u901A\u7528\u670D\u88C5\u5217\u8868\u9884\u8BBE "${result}" \u5DF2\u5B58\u5728\uFF0C\u8BF7\u4F7F\u7528\u5176\u4ED6\u540D\u79F0\u3002`);
-        return;
-      }
-      settings3.outfitEnablePresets[result] = {
-        outfits: []
-      };
-      settings3.outfitEnablePresetId = result;
-      saveSettingsDebounced24();
-      loadOutfitEnablePresetList();
-      loadOutfitEnablePreset();
-      toastr.success(`\u7A7A\u767D\u901A\u7528\u670D\u88C5\u5217\u8868\u9884\u8BBE "${result}" \u5DF2\u521B\u5EFA\u3002`);
-    }
-  });
-}
-function renameOutfitEnablePreset() {
-  const settings3 = extension_settings33[extensionName];
-  const currentName = settings3.outfitEnablePresetId;
-  if (!currentName || !settings3.outfitEnablePresets[currentName]) {
-    alert("\u6CA1\u6709\u6D3B\u52A8\u7684\u901A\u7528\u670D\u88C5\u5217\u8868\u9884\u8BBE\u53EF\u91CD\u547D\u540D\u3002");
-    return;
-  }
-  if (currentName === "\u9ED8\u8BA4\u670D\u88C5\u5217\u8868") {
-    alert("\u9ED8\u8BA4\u9884\u8BBE\u4E0D\u80FD\u91CD\u547D\u540D\u3002");
-    return;
-  }
-  stylInput("\u8BF7\u8F93\u5165\u65B0\u7684\u901A\u7528\u670D\u88C5\u5217\u8868\u9884\u8BBE\u540D\u79F0", currentName).then((newName) => {
-    if (newName && newName.trim() !== "" && newName !== currentName) {
-      if (settings3.outfitEnablePresets[newName]) {
-        alert("\u8BE5\u540D\u79F0\u5DF2\u5B58\u5728\uFF0C\u8BF7\u6362\u4E00\u4E2A\u540D\u79F0\u3002");
-        return;
-      }
-      settings3.outfitEnablePresets[newName] = settings3.outfitEnablePresets[currentName];
-      delete settings3.outfitEnablePresets[currentName];
-      settings3.outfitEnablePresetId = newName;
-      saveSettingsDebounced24();
-      loadOutfitEnablePresetList();
-      try {
-        if (typeof window.loadSilterTavernChatu8Settings === "function") {
-          window.loadSilterTavernChatu8Settings();
-        }
-      } catch (error) {
-        console.warn("Failed to refresh UI after renaming preset:", error);
-      }
-      toastr.success(`\u901A\u7528\u670D\u88C5\u5217\u8868\u9884\u8BBE\u5DF2\u91CD\u547D\u540D\u4E3A "${newName}"`);
-    }
-  });
-}
-function saveCurrentOutfitEnableData(presetId) {
-  const settings3 = extension_settings33[extensionName];
-  const textarea = document.getElementById("outfit_enable_list");
-  if (!textarea) return;
-  const outfits = textarea.value.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
-  settings3.outfitEnablePresets[presetId] = {
-    outfits
-  };
-  saveSettingsDebounced24();
-}
-function deleteOutfitEnablePreset() {
-  const settings3 = extension_settings33[extensionName];
-  const presetId = document.getElementById("outfit_enable_preset_id")?.value;
-  if (presetId === "\u9ED8\u8BA4\u670D\u88C5\u5217\u8868") {
-    alert("\u9ED8\u8BA4\u9884\u8BBE\u4E0D\u80FD\u5220\u9664");
-    return;
-  }
-  stylishConfirm("\u662F\u5426\u786E\u5B9A\u5220\u9664\u8BE5\u901A\u7528\u670D\u88C5\u5217\u8868\u9884\u8BBE").then((result) => {
-    if (result) {
-      delete settings3.outfitEnablePresets[presetId];
-      settings3.outfitEnablePresetId = "\u9ED8\u8BA4\u670D\u88C5\u5217\u8868";
-      loadOutfitEnablePresetList();
-      loadOutfitEnablePreset();
-      saveSettingsDebounced24();
-    }
-  });
-}
-async function exportOutfitEnablePreset() {
-  const settings3 = extension_settings33[extensionName];
-  const presetId = settings3.outfitEnablePresetId;
-  const preset = settings3.outfitEnablePresets[presetId];
-  if (!preset) {
-    alert("\u6CA1\u6709\u9009\u4E2D\u7684\u901A\u7528\u670D\u88C5\u5217\u8868\u9884\u8BBE\u53EF\u5BFC\u51FA\u3002");
-    return;
-  }
-  const relatedOutfits = preset.outfits || [];
-  let dataToExport = {
-    outfitEnablePresets: { [presetId]: preset }
-  };
-  if (relatedOutfits.length > 0) {
-    const outfitDisplay = formatListForDialog(relatedOutfits, 8, "\u670D\u88C5");
-    const confirmMessage = `\u68C0\u6D4B\u5230\u8BE5\u5217\u8868\u5305\u542B ${relatedOutfits.length} \u4E2A\u670D\u88C5${outfitDisplay}
-
-\u662F\u5426\u4E00\u8D77\u5BFC\u51FA\u76F8\u5173\u670D\u88C5?`;
-    const includeOutfits = await stylishConfirm(confirmMessage);
-    if (includeOutfits) {
-      dataToExport.outfits = {};
-      relatedOutfits.forEach((outfitName) => {
-        if (settings3.outfitPresets[outfitName]) {
-          dataToExport.outfits[outfitName] = settings3.outfitPresets[outfitName];
-        }
-      });
-    }
-  }
-  dataToExport = await encryptExportData(dataToExport);
-  const dataStr = JSON.stringify(dataToExport, null, 2);
-  const blob = new Blob([dataStr], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `st-chatu8-\u901A\u7528\u670D\u88C5\u5217\u8868-${presetId}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-async function exportAllOutfitEnablePresets() {
-  const settings3 = extension_settings33[extensionName];
-  if (!settings3.outfitEnablePresets || Object.keys(settings3.outfitEnablePresets).length === 0) {
-    alert("\u6CA1\u6709\u901A\u7528\u670D\u88C5\u5217\u8868\u9884\u8BBE\u53EF\u5BFC\u51FA\u3002");
-    return;
-  }
-  const allOutfits = /* @__PURE__ */ new Set();
-  for (const presetName in settings3.outfitEnablePresets) {
-    const preset = settings3.outfitEnablePresets[presetName];
-    const outfits = preset.outfits || [];
-    outfits.forEach((outfitName) => allOutfits.add(outfitName));
-  }
-  let dataToExport = {
-    outfitEnablePresets: settings3.outfitEnablePresets
-  };
-  if (allOutfits.size > 0) {
-    const outfitArray = Array.from(allOutfits);
-    const outfitDisplay = formatListForDialog(outfitArray, 8, "\u670D\u88C5");
-    const confirmMessage = `\u68C0\u6D4B\u5230\u6240\u6709\u5217\u8868\u5171\u5305\u542B ${allOutfits.size} \u4E2A\u4E0D\u540C\u7684\u670D\u88C5${outfitDisplay}
-
-\u662F\u5426\u4E00\u8D77\u5BFC\u51FA\u76F8\u5173\u670D\u88C5?`;
-    const includeOutfits = await stylishConfirm(confirmMessage);
-    if (includeOutfits) {
-      dataToExport.outfits = {};
-      allOutfits.forEach((outfitName) => {
-        if (settings3.outfitPresets[outfitName]) {
-          dataToExport.outfits[outfitName] = settings3.outfitPresets[outfitName];
-        }
-      });
-    }
-  }
-  dataToExport = await encryptExportData(dataToExport);
-  const dataStr = JSON.stringify(dataToExport, null, 2);
-  const blob = new Blob([dataStr], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "st-chatu8-\u901A\u7528\u670D\u88C5\u5217\u8868-\u5168\u90E8.json";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-function importOutfitEnablePreset() {
-  const settings3 = extension_settings33[extensionName];
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = ".json";
-  input.onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async (readerEvent) => {
-      try {
-        let importedData = JSON.parse(readerEvent.target.result);
-        importedData = decryptImportData(importedData);
-        let enablePresetsToImport = {};
-        let outfitsToImport = {};
-        if (importedData.outfitEnablePresets) {
-          enablePresetsToImport = importedData.outfitEnablePresets;
-          outfitsToImport = importedData.outfits || {};
-        } else {
-          enablePresetsToImport = importedData;
-        }
-        let importOutfits = false;
-        if (Object.keys(outfitsToImport).length > 0) {
-          const outfitNames = Object.keys(outfitsToImport);
-          const outfitDisplay = formatListForDialog(outfitNames, 8, "\u670D\u88C5");
-          const confirmMessage = `\u68C0\u6D4B\u5230 ${outfitNames.length} \u4E2A\u76F8\u5173\u670D\u88C5${outfitDisplay}
-
-\u662F\u5426\u4E00\u8D77\u5BFC\u5165?`;
-          importOutfits = await stylishConfirm(confirmMessage);
-        }
-        let newEnablePresetsCount = 0;
-        for (const key in enablePresetsToImport) {
-          if (enablePresetsToImport.hasOwnProperty(key)) {
-            if (!settings3.outfitEnablePresets.hasOwnProperty(key)) {
-              newEnablePresetsCount++;
-            }
-            settings3.outfitEnablePresets[key] = enablePresetsToImport[key];
-          }
-        }
-        let newOutfitsCount = 0;
-        if (importOutfits) {
-          for (const key in outfitsToImport) {
-            if (outfitsToImport.hasOwnProperty(key)) {
-              if (!settings3.outfitPresets.hasOwnProperty(key)) {
-                newOutfitsCount++;
-              }
-              settings3.outfitPresets[key] = outfitsToImport[key];
-            }
-          }
-        }
-        saveSettingsDebounced24();
-        loadOutfitEnablePresetList();
-        if (importOutfits) {
-          loadOutfitPresetList();
-        }
-        const firstImportedKey = Object.keys(enablePresetsToImport)[0];
-        if (firstImportedKey) {
-          settings3.outfitEnablePresetId = firstImportedKey;
-          const select = document.getElementById("outfit_enable_preset_id");
-          if (select) select.value = firstImportedKey;
-          loadOutfitEnablePreset();
-        }
-        let message = `\u6210\u529F\u5BFC\u5165 ${Object.keys(enablePresetsToImport).length} \u4E2A\u901A\u7528\u670D\u88C5\u5217\u8868\u9884\u8BBE\uFF0C\u5176\u4E2D ${newEnablePresetsCount} \u4E2A\u662F\u5168\u65B0\u7684\u3002`;
-        if (importOutfits) {
-          message += `
-\u540C\u65F6\u5BFC\u5165 ${Object.keys(outfitsToImport).length} \u4E2A\u670D\u88C5\u9884\u8BBE\uFF0C\u5176\u4E2D ${newOutfitsCount} \u4E2A\u662F\u5168\u65B0\u7684\u3002`;
-        }
-        alert(message);
-      } catch (err) {
-        alert("\u5BFC\u5165\u5931\u8D25\uFF0C\u8BF7\u786E\u4FDD\u6587\u4EF6\u662F\u6B63\u786E\u7684JSON\u683C\u5F0F\u3002\n\u9519\u8BEF\u4FE1\u606F: " + err.message);
-        console.error("Error importing outfit enable presets:", err);
-      }
-    };
-    reader.readAsText(file);
-  };
-  input.click();
-}
-function loadOutfitEnableSelector() {
-  const settings3 = extension_settings33[extensionName];
-  const select = document.getElementById("outfit_enable_selector");
-  if (!select) return;
-  select.innerHTML = '<option value="">-- \u9009\u62E9\u670D\u88C5 --</option>';
-  for (const presetName in settings3.outfitPresets) {
-    const option = document.createElement("option");
-    option.value = presetName;
-    option.textContent = presetName;
-    select.add(option);
-  }
-}
-function addOutfitFromEnableSelector() {
-  const select = document.getElementById("outfit_enable_selector");
-  const textarea = document.getElementById("outfit_enable_list");
-  if (!select || !textarea) return;
-  const selectedOutfit = select.value;
-  if (!selectedOutfit) {
-    alert("\u8BF7\u5148\u9009\u62E9\u4E00\u4E2A\u670D\u88C5");
-    return;
-  }
-  const currentText = textarea.value.trim();
-  const lines = currentText ? currentText.split("\n") : [];
-  if (lines.includes(selectedOutfit)) {
-    alert("\u8BE5\u670D\u88C5\u5DF2\u5728\u5217\u8868\u4E2D");
-    return;
-  }
-  lines.push(selectedOutfit);
-  textarea.value = lines.join("\n");
-}
-function checkOutfitEnableList() {
-  const settings3 = extension_settings33[extensionName];
-  const textarea = document.getElementById("outfit_enable_list");
-  const resultDiv = document.getElementById("outfit_enable_check_result");
-  const contentDiv = document.getElementById("outfit_enable_check_content");
-  if (!textarea || !resultDiv || !contentDiv) return;
-  const inputOutfits = textarea.value.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
-  if (inputOutfits.length === 0) {
-    alert("\u8BF7\u5148\u8F93\u5165\u670D\u88C5\u540D\u79F0");
-    return;
-  }
-  const availableOutfits = /* @__PURE__ */ new Set();
-  for (const presetName in settings3.outfitPresets) {
-    availableOutfits.add(presetName);
-  }
-  const results = { found: [], notFound: [] };
-  inputOutfits.forEach((outfit) => {
-    if (availableOutfits.has(outfit)) {
-      results.found.push(outfit);
-    } else {
-      results.notFound.push(outfit);
-    }
-  });
-  let html = '<div style="margin-bottom: 10px;">';
-  html += `<strong>\u603B\u8BA1\uFF1A</strong>${inputOutfits.length} \u4E2A\u670D\u88C5`;
-  html += `<br><strong>\u627E\u5230\uFF1A</strong>${results.found.length} \u4E2A`;
-  html += `<br><strong>\u672A\u627E\u5230\uFF1A</strong>${results.notFound.length} \u4E2A`;
-  html += "</div>";
-  if (results.found.length > 0) {
-    html += '<div style="margin-bottom: 10px;">';
-    html += '<strong style="color: #28a745;">\u2713 \u5DF2\u5B58\u5728\u7684\u670D\u88C5\uFF1A</strong>';
-    html += '<ul style="margin: 5px 0; padding-left: 20px;">';
-    results.found.forEach((outfit) => {
-      html += `<li>${outfit}</li>`;
-    });
-    html += "</ul></div>";
-  }
-  if (results.notFound.length > 0) {
-    html += "<div>";
-    html += '<strong style="color: #dc3545;">\u2717 \u672A\u627E\u5230\u7684\u670D\u88C5\uFF1A</strong>';
-    html += '<ul style="margin: 5px 0; padding-left: 20px;">';
-    results.notFound.forEach((outfit) => {
-      html += `<li>${outfit}</li>`;
-    });
-    html += "</ul></div>";
-  }
-  contentDiv.innerHTML = html;
-  $(resultDiv).show();
-}
-var init_outfitEnable = __esm({
-  "utils/settings/character/outfitEnable.js"() {
-    init_config();
-    init_ui_common();
-    init_crypto();
-    init_outfitPreset();
-  }
-});
-
-// utils/settings/character/characterCommon.js
-
-
-function setupCharacterCommonControls(container) {
-  loadCharacterCommonPresetList();
-  container.find("#character_common_preset_id").on("change", loadCharacterCommonPreset);
-  container.find("#character_common_new").on("click", createNewCharacterCommonPreset);
-  container.find("#character_common_rename").on("click", renameCharacterCommonPreset);
-  container.find("#character_common_update").on("click", updateCharacterCommonPreset);
-  container.find("#character_common_save_as").on("click", saveCharacterCommonPresetAs);
-  container.find("#character_common_export").on("click", exportCharacterCommonPreset);
-  container.find("#character_common_export_all").on("click", exportAllCharacterCommonPresets);
-  container.find("#character_common_import").on("click", importCharacterCommonPreset);
-  container.find("#character_common_delete").on("click", deleteCharacterCommonPreset);
-  container.find("#character_common_check").on("click", checkCharacterCommonList);
-  container.find("#character_common_add").on("click", addCharacterFromCommonSelector);
-  container.find("#character_common_refresh").on("click", loadCharacterCommonSelector);
-  loadCharacterCommonPreset();
-  loadCharacterCommonSelector();
-}
-function loadCharacterCommonPresetList() {
-  const settings3 = extension_settings34[extensionName];
-  const select = document.getElementById("character_common_preset_id");
-  if (!select) return;
-  select.innerHTML = "";
-  for (const presetName in settings3.characterCommonPresets) {
-    const option = document.createElement("option");
-    option.value = presetName;
-    option.textContent = presetName;
-    select.add(option);
-  }
-  select.value = settings3.characterCommonPresetId;
-}
-function loadCharacterCommonPreset() {
-  const settings3 = extension_settings34[extensionName];
-  const select = document.getElementById("character_common_preset_id");
-  if (!select) return;
-  const presetId = select.value;
-  settings3.characterCommonPresetId = presetId;
-  const preset = settings3.characterCommonPresets[presetId];
-  const textarea = document.getElementById("character_common_list");
-  if (textarea && preset) {
-    textarea.value = (preset.characters || []).join("\n");
-  }
-  saveSettingsDebounced25();
-}
-function updateCharacterCommonPreset() {
-  const settings3 = extension_settings34[extensionName];
-  const presetId = settings3.characterCommonPresetId;
-  if (!presetId || !settings3.characterCommonPresets[presetId]) {
-    toastr.warning('\u6CA1\u6709\u6D3B\u52A8\u7684\u901A\u7528\u89D2\u8272\u5217\u8868\u9884\u8BBE\u53EF\u4FDD\u5B58\u3002\u8BF7\u5148"\u53E6\u5B58\u4E3A"\u4E00\u4E2A\u65B0\u9884\u8BBE\u3002');
-    return;
-  }
-  saveCurrentCharacterCommonData(presetId);
-  toastr.success(`\u901A\u7528\u89D2\u8272\u5217\u8868\u9884\u8BBE "${presetId}" \u5DF2\u4FDD\u5B58`);
-}
-function saveCharacterCommonPresetAs() {
-  stylInput("\u8BF7\u8F93\u5165\u65B0\u901A\u7528\u89D2\u8272\u5217\u8868\u9884\u8BBE\u7684\u540D\u79F0").then((result) => {
-    if (result && result.trim() !== "") {
-      const settings3 = extension_settings34[extensionName];
-      saveCurrentCharacterCommonData(result);
-      settings3.characterCommonPresetId = result;
-      loadCharacterCommonPresetList();
-      alert(`\u901A\u7528\u89D2\u8272\u5217\u8868\u9884\u8BBE "${result}" \u5DF2\u4FDD\u5B58\u3002`);
-    }
-  });
-}
-function createNewCharacterCommonPreset() {
-  stylInput("\u8BF7\u8F93\u5165\u65B0\u901A\u7528\u89D2\u8272\u5217\u8868\u9884\u8BBE\u7684\u540D\u79F0").then((result) => {
-    if (result && result.trim() !== "") {
-      const settings3 = extension_settings34[extensionName];
-      if (settings3.characterCommonPresets[result]) {
-        alert(`\u901A\u7528\u89D2\u8272\u5217\u8868\u9884\u8BBE "${result}" \u5DF2\u5B58\u5728\uFF0C\u8BF7\u4F7F\u7528\u5176\u4ED6\u540D\u79F0\u3002`);
-        return;
-      }
-      settings3.characterCommonPresets[result] = {
-        characters: []
-      };
-      settings3.characterCommonPresetId = result;
-      saveSettingsDebounced25();
-      loadCharacterCommonPresetList();
-      loadCharacterCommonPreset();
-      toastr.success(`\u7A7A\u767D\u901A\u7528\u89D2\u8272\u5217\u8868\u9884\u8BBE "${result}" \u5DF2\u521B\u5EFA\u3002`);
-    }
-  });
-}
-function renameCharacterCommonPreset() {
-  const settings3 = extension_settings34[extensionName];
-  const currentName = settings3.characterCommonPresetId;
-  if (!currentName || !settings3.characterCommonPresets[currentName]) {
-    alert("\u6CA1\u6709\u6D3B\u52A8\u7684\u901A\u7528\u89D2\u8272\u5217\u8868\u9884\u8BBE\u53EF\u91CD\u547D\u540D\u3002");
-    return;
-  }
-  if (currentName === "\u9ED8\u8BA4\u901A\u7528\u89D2\u8272\u5217\u8868") {
-    alert("\u9ED8\u8BA4\u9884\u8BBE\u4E0D\u80FD\u91CD\u547D\u540D\u3002");
-    return;
-  }
-  stylInput("\u8BF7\u8F93\u5165\u65B0\u7684\u901A\u7528\u89D2\u8272\u5217\u8868\u9884\u8BBE\u540D\u79F0", currentName).then((newName) => {
-    if (newName && newName.trim() !== "" && newName !== currentName) {
-      if (settings3.characterCommonPresets[newName]) {
-        alert("\u8BE5\u540D\u79F0\u5DF2\u5B58\u5728\uFF0C\u8BF7\u6362\u4E00\u4E2A\u540D\u79F0\u3002");
-        return;
-      }
-      settings3.characterCommonPresets[newName] = settings3.characterCommonPresets[currentName];
-      delete settings3.characterCommonPresets[currentName];
-      settings3.characterCommonPresetId = newName;
-      saveSettingsDebounced25();
-      loadCharacterCommonPresetList();
-      try {
-        if (typeof window.loadSilterTavernChatu8Settings === "function") {
-          window.loadSilterTavernChatu8Settings();
-        }
-      } catch (error) {
-        console.warn("Failed to refresh UI after renaming preset:", error);
-      }
-      toastr.success(`\u901A\u7528\u89D2\u8272\u5217\u8868\u9884\u8BBE\u5DF2\u91CD\u547D\u540D\u4E3A "${newName}"`);
-    }
-  });
-}
-function saveCurrentCharacterCommonData(presetId) {
-  const settings3 = extension_settings34[extensionName];
-  const textarea = document.getElementById("character_common_list");
-  if (!textarea) return;
-  const characters = textarea.value.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
-  settings3.characterCommonPresets[presetId] = {
-    characters
-  };
-  saveSettingsDebounced25();
-}
-function deleteCharacterCommonPreset() {
-  const settings3 = extension_settings34[extensionName];
-  const presetId = document.getElementById("character_common_preset_id")?.value;
-  if (presetId === "\u9ED8\u8BA4\u901A\u7528\u89D2\u8272\u5217\u8868") {
-    alert("\u9ED8\u8BA4\u9884\u8BBE\u4E0D\u80FD\u5220\u9664");
-    return;
-  }
-  stylishConfirm("\u662F\u5426\u786E\u5B9A\u5220\u9664\u8BE5\u901A\u7528\u89D2\u8272\u5217\u8868\u9884\u8BBE").then((result) => {
-    if (result) {
-      delete settings3.characterCommonPresets[presetId];
-      settings3.characterCommonPresetId = "\u9ED8\u8BA4\u901A\u7528\u89D2\u8272\u5217\u8868";
-      loadCharacterCommonPresetList();
-      loadCharacterCommonPreset();
-      saveSettingsDebounced25();
-    }
-  });
-}
-async function exportCharacterCommonPreset() {
-  const settings3 = extension_settings34[extensionName];
-  const presetId = settings3.characterCommonPresetId;
-  const preset = settings3.characterCommonPresets[presetId];
-  if (!preset) {
-    alert("\u6CA1\u6709\u9009\u4E2D\u7684\u901A\u7528\u89D2\u8272\u5217\u8868\u9884\u8BBE\u53EF\u5BFC\u51FA\u3002");
-    return;
-  }
-  const relatedCharacters = preset.characters || [];
-  let dataToExport = {
-    characterCommonPresets: { [presetId]: preset }
-  };
-  if (relatedCharacters.length > 0) {
-    const charDisplay = formatListForDialog(relatedCharacters, 8, "\u89D2\u8272");
-    const confirmMessage = `\u68C0\u6D4B\u5230\u8BE5\u5217\u8868\u5305\u542B ${relatedCharacters.length} \u4E2A\u89D2\u8272${charDisplay}
-
-\u662F\u5426\u4E00\u8D77\u5BFC\u51FA\u76F8\u5173\u89D2\u8272?`;
-    const includeCharacters = await stylishConfirm(confirmMessage);
-    if (includeCharacters) {
-      dataToExport.characters = {};
-      relatedCharacters.forEach((charName) => {
-        if (settings3.characterPresets[charName]) {
-          const charPreset = settings3.characterPresets[charName];
-          dataToExport.characters[charName] = charPreset;
-          const charOutfits = charPreset.outfits || [];
-          if (charOutfits.length > 0) {
-            if (!dataToExport.outfits) {
-              dataToExport.outfits = {};
-            }
-            charOutfits.forEach((outfitName) => {
-              if (settings3.outfitPresets[outfitName]) {
-                dataToExport.outfits[outfitName] = settings3.outfitPresets[outfitName];
-              }
-            });
-          }
-        }
-      });
-    }
-  }
-  dataToExport = await encryptExportData(dataToExport);
-  const dataStr = JSON.stringify(dataToExport, null, 2);
-  const blob = new Blob([dataStr], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `st-chatu8-\u901A\u7528\u89D2\u8272\u5217\u8868-${presetId}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-async function exportAllCharacterCommonPresets() {
-  const settings3 = extension_settings34[extensionName];
-  if (!settings3.characterCommonPresets || Object.keys(settings3.characterCommonPresets).length === 0) {
-    alert("\u6CA1\u6709\u901A\u7528\u89D2\u8272\u5217\u8868\u9884\u8BBE\u53EF\u5BFC\u51FA\u3002");
-    return;
-  }
-  const allCharacters = /* @__PURE__ */ new Set();
-  const allOutfits = /* @__PURE__ */ new Set();
-  for (const presetName in settings3.characterCommonPresets) {
-    const preset = settings3.characterCommonPresets[presetName];
-    const characters = preset.characters || [];
-    characters.forEach((charName) => {
-      allCharacters.add(charName);
-      if (settings3.characterPresets[charName]) {
-        const charOutfits = settings3.characterPresets[charName].outfits || [];
-        charOutfits.forEach((outfitName) => allOutfits.add(outfitName));
-      }
-    });
-  }
-  let dataToExport = {
-    characterCommonPresets: settings3.characterCommonPresets
-  };
-  if (allCharacters.size > 0) {
-    const charArray = Array.from(allCharacters);
-    const charDisplay = formatListForDialog(charArray, 8, "\u89D2\u8272");
-    const confirmMessage = `\u68C0\u6D4B\u5230\u6240\u6709\u5217\u8868\u5171\u5305\u542B ${allCharacters.size} \u4E2A\u4E0D\u540C\u7684\u89D2\u8272${charDisplay}
-
-\u662F\u5426\u4E00\u8D77\u5BFC\u51FA\u76F8\u5173\u89D2\u8272?`;
-    const includeCharacters = await stylishConfirm(confirmMessage);
-    if (includeCharacters) {
-      dataToExport.characters = {};
-      allCharacters.forEach((charName) => {
-        if (settings3.characterPresets[charName]) {
-          dataToExport.characters[charName] = settings3.characterPresets[charName];
-        }
-      });
-      if (allOutfits.size > 0) {
-        const outfitArray = Array.from(allOutfits);
-        const outfitDisplay = formatListForDialog(outfitArray, 8, "\u670D\u88C5");
-        const confirmOutfits = `\u540C\u65F6\u68C0\u6D4B\u5230\u8FD9\u4E9B\u89D2\u8272\u5305\u542B ${allOutfits.size} \u4E2A\u4E0D\u540C\u7684\u670D\u88C5${outfitDisplay}
-
-\u662F\u5426\u4E5F\u4E00\u8D77\u5BFC\u51FA?`;
-        const includeOutfits = await stylishConfirm(confirmOutfits);
-        if (includeOutfits) {
-          dataToExport.outfits = {};
-          allOutfits.forEach((outfitName) => {
-            if (settings3.outfitPresets[outfitName]) {
-              dataToExport.outfits[outfitName] = settings3.outfitPresets[outfitName];
-            }
-          });
-        }
-      }
-    }
-  }
-  dataToExport = await encryptExportData(dataToExport);
-  const dataStr = JSON.stringify(dataToExport, null, 2);
-  const blob = new Blob([dataStr], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "st-chatu8-\u901A\u7528\u89D2\u8272\u5217\u8868-\u5168\u90E8.json";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-function importCharacterCommonPreset() {
-  const settings3 = extension_settings34[extensionName];
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = ".json";
-  input.onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async (readerEvent) => {
-      try {
-        let importedData = JSON.parse(readerEvent.target.result);
-        importedData = decryptImportData(importedData);
-        let commonPresetsToImport = {};
-        let charactersToImport = {};
-        let outfitsToImport = {};
-        if (importedData.characterCommonPresets) {
-          commonPresetsToImport = importedData.characterCommonPresets;
-          charactersToImport = importedData.characters || {};
-          outfitsToImport = importedData.outfits || {};
-        } else {
-          commonPresetsToImport = importedData;
-        }
-        if (Array.isArray(charactersToImport)) {
-          const temp = {};
-          charactersToImport.forEach((item, idx) => {
-            if (typeof item === "string" && item.trim()) {
-              temp[item.trim()] = { nameCN: item.trim() };
-            } else if (item && typeof item === "object") {
-              const name = item.nameCN || item.nameEN || `\u89D2\u8272_${idx + 1}`;
-              temp[name] = item;
-            }
-          });
-          charactersToImport = temp;
-        } else if (charactersToImport && typeof charactersToImport === "object") {
-          const temp = {};
-          for (const [k, v] of Object.entries(charactersToImport)) {
-            if (typeof v === "string" && v.trim()) {
-              temp[v.trim()] = { nameCN: v.trim() };
-            } else if (v && typeof v === "object") {
-              temp[k] = v;
-            }
-          }
-          charactersToImport = temp;
-        } else {
-          charactersToImport = {};
-        }
-        let importCharacters = false;
-        if (Object.keys(charactersToImport).length > 0) {
-          const characterNames = Object.keys(charactersToImport);
-          const characterDisplay = formatListForDialog(characterNames, 8, "\u89D2\u8272");
-          const confirmMessage = `\u68C0\u6D4B\u5230 ${characterNames.length} \u4E2A\u76F8\u5173\u89D2\u8272${characterDisplay}
-
-\u662F\u5426\u4E00\u8D77\u5BFC\u5165?`;
-          importCharacters = await stylishConfirm(confirmMessage);
-        }
-        let newCommonPresetsCount = 0;
-        for (const key in commonPresetsToImport) {
-          if (commonPresetsToImport.hasOwnProperty(key)) {
-            if (!settings3.characterCommonPresets.hasOwnProperty(key)) {
-              newCommonPresetsCount++;
-            }
-            settings3.characterCommonPresets[key] = commonPresetsToImport[key];
-          }
-        }
-        let newCharactersCount = 0;
-        let newOutfitsCount = 0;
-        if (importCharacters) {
-          for (const key in charactersToImport) {
-            if (charactersToImport.hasOwnProperty(key)) {
-              if (!settings3.characterPresets.hasOwnProperty(key)) {
-                newCharactersCount++;
-              }
-              settings3.characterPresets[key] = charactersToImport[key];
-            }
-          }
-          for (const key in outfitsToImport) {
-            if (outfitsToImport.hasOwnProperty(key)) {
-              if (!settings3.outfitPresets.hasOwnProperty(key)) {
-                newOutfitsCount++;
-              }
-              settings3.outfitPresets[key] = outfitsToImport[key];
-            }
-          }
-        }
-        saveSettingsDebounced25();
-        loadCharacterCommonPresetList();
-        if (importCharacters) {
-          loadCharacterPresetList();
-          loadOutfitPresetList();
-        }
-        const firstImportedKey = Object.keys(commonPresetsToImport)[0];
-        if (firstImportedKey) {
-          settings3.characterCommonPresetId = firstImportedKey;
-          const select = document.getElementById("character_common_preset_id");
-          if (select) select.value = firstImportedKey;
-          loadCharacterCommonPreset();
-        }
-        let message = `\u6210\u529F\u5BFC\u5165 ${Object.keys(commonPresetsToImport).length} \u4E2A\u901A\u7528\u89D2\u8272\u5217\u8868\u9884\u8BBE\uFF0C\u5176\u4E2D ${newCommonPresetsCount} \u4E2A\u662F\u5168\u65B0\u7684\u3002`;
-        if (importCharacters) {
-          message += `
-\u540C\u65F6\u5BFC\u5165 ${Object.keys(charactersToImport).length} \u4E2A\u89D2\u8272\u9884\u8BBE(${newCharactersCount} \u4E2A\u5168\u65B0)`;
-          message += `\u548C ${Object.keys(outfitsToImport).length} \u4E2A\u670D\u88C5\u9884\u8BBE(${newOutfitsCount} \u4E2A\u5168\u65B0)\u3002`;
-        }
-        alert(message);
-      } catch (err) {
-        alert("\u5BFC\u5165\u5931\u8D25\uFF0C\u8BF7\u786E\u4FDD\u6587\u4EF6\u662F\u6B63\u786E\u7684JSON\u683C\u5F0F\u3002\n\u9519\u8BEF\u4FE1\u606F: " + err.message);
-        console.error("Error importing character common presets:", err);
-      }
-    };
-    reader.readAsText(file);
-  };
-  input.click();
-}
-function loadCharacterCommonSelector() {
-  const settings3 = extension_settings34[extensionName];
-  const select = document.getElementById("character_common_selector");
-  if (!select) return;
-  select.innerHTML = '<option value="">-- \u9009\u62E9\u89D2\u8272 --</option>';
-  for (const presetName in settings3.characterPresets) {
-    const option = document.createElement("option");
-    option.value = presetName;
-    option.textContent = presetName;
-    select.add(option);
-  }
-}
-function addCharacterFromCommonSelector() {
-  const select = document.getElementById("character_common_selector");
-  const textarea = document.getElementById("character_common_list");
-  if (!select || !textarea) return;
-  const selectedCharacter = select.value;
-  if (!selectedCharacter) {
-    alert("\u8BF7\u5148\u9009\u62E9\u4E00\u4E2A\u89D2\u8272");
-    return;
-  }
-  const currentText = textarea.value.trim();
-  const lines = currentText ? currentText.split("\n") : [];
-  if (lines.includes(selectedCharacter)) {
-    alert("\u8BE5\u89D2\u8272\u5DF2\u5728\u5217\u8868\u4E2D");
-    return;
-  }
-  lines.push(selectedCharacter);
-  textarea.value = lines.join("\n");
-}
-function checkCharacterCommonList() {
-  const settings3 = extension_settings34[extensionName];
-  const textarea = document.getElementById("character_common_list");
-  const resultDiv = document.getElementById("character_common_check_result");
-  const contentDiv = document.getElementById("character_common_check_content");
-  if (!textarea || !resultDiv || !contentDiv) return;
-  const inputCharacters = textarea.value.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
-  if (inputCharacters.length === 0) {
-    alert("\u8BF7\u5148\u8F93\u5165\u89D2\u8272\u540D\u79F0");
-    return;
-  }
-  const availableCharacters = /* @__PURE__ */ new Set();
-  for (const presetName in settings3.characterPresets) {
-    availableCharacters.add(presetName);
-  }
-  const results = { found: [], notFound: [] };
-  inputCharacters.forEach((char) => {
-    if (availableCharacters.has(char)) {
-      results.found.push(char);
-    } else {
-      results.notFound.push(char);
-    }
-  });
-  let html = '<div style="margin-bottom: 10px;">';
-  html += `<strong>\u603B\u8BA1\uFF1A</strong>${inputCharacters.length} \u4E2A\u89D2\u8272`;
-  html += `<br><strong>\u627E\u5230\uFF1A</strong>${results.found.length} \u4E2A`;
-  html += `<br><strong>\u672A\u627E\u5230\uFF1A</strong>${results.notFound.length} \u4E2A`;
-  html += "</div>";
-  if (results.found.length > 0) {
-    html += '<div style="margin-bottom: 10px;">';
-    html += '<strong style="color: #28a745;">\u2713 \u5DF2\u5B58\u5728\u7684\u89D2\u8272\uFF1A</strong>';
-    html += '<ul style="margin: 5px 0; padding-left: 20px;">';
-    results.found.forEach((char) => {
-      html += `<li>${char}</li>`;
-    });
-    html += "</ul></div>";
-  }
-  if (results.notFound.length > 0) {
-    html += "<div>";
-    html += '<strong style="color: #dc3545;">\u2717 \u672A\u627E\u5230\u7684\u89D2\u8272\uFF1A</strong>';
-    html += '<ul style="margin: 5px 0; padding-left: 20px;">';
-    results.notFound.forEach((char) => {
-      html += `<li>${char}</li>`;
-    });
-    html += "</ul></div>";
-  }
-  contentDiv.innerHTML = html;
-  $(resultDiv).show();
-}
-var init_characterCommon = __esm({
-  "utils/settings/character/characterCommon.js"() {
-    init_config();
-    init_ui_common();
-    init_crypto();
-    init_characterPreset();
-    init_outfitPreset();
   }
 });
 
@@ -40188,253 +36011,64 @@ var init_characterCommon = __esm({
 
 
 function setupBananaCharacterControls(container) {
-  loadBananaCharacterPresetList();
-  container.find("#banana_char_preset_id").on("change", loadBananaCharacterPreset);
-  container.find("#banana_char_new").on("click", createNewBananaCharacterPreset);
-  container.find("#banana_char_rename").on("click", renameBananaCharacterPreset);
-  container.find("#banana_char_update").on("click", updateBananaCharacterPreset);
-  container.find("#banana_char_save_as").on("click", saveBananaCharacterPresetAs);
-  container.find("#banana_char_delete").on("click", deleteBananaCharacterPreset);
-  setupBananaImageUpload("user");
-  setupBananaImageUpload("model");
-  loadBananaCharacterPreset();
-}
-function loadBananaCharacterPresetList() {
-  const settings3 = extension_settings35[extensionName];
-  const select = document.getElementById("banana_char_preset_id");
-  if (!select) return;
-  select.innerHTML = "";
-  for (const presetName in settings3.bananaCharacterPresets) {
-    const option = document.createElement("option");
-    option.value = presetName;
-    option.textContent = presetName;
-    select.add(option);
-  }
-  select.value = settings3.bananaCharacterPresetId;
-}
-async function loadBananaCharacterPreset() {
-  const settings3 = extension_settings35[extensionName];
-  const select = document.getElementById("banana_char_preset_id");
-  if (!select) return;
-  const presetId = select.value;
-  settings3.bananaCharacterPresetId = presetId;
-  const preset = settings3.bananaCharacterPresets[presetId];
-  if (!preset) return;
-  let migrated = false;
-  const conversation = preset.conversation || { user: { text: "" }, model: { text: "" } };
-  if (conversation.user?.image && conversation.user.image.startsWith("data:image")) {
-    const imageId = await saveConfigImage(conversation.user.image);
-    conversation.user.imageId = imageId;
-    delete conversation.user.image;
-    migrated = true;
-    console.log("[Character] \u8FC1\u79FB Banana \u7528\u6237\u56FE\u7247:", imageId);
-  }
-  if (conversation.model?.image && conversation.model.image.startsWith("data:image")) {
-    const imageId = await saveConfigImage(conversation.model.image);
-    conversation.model.imageId = imageId;
-    delete conversation.model.image;
-    migrated = true;
-    console.log("[Character] \u8FC1\u79FB Banana \u6A21\u578B\u56FE\u7247:", imageId);
-  }
-  if (migrated) {
-    saveSettingsDebounced26();
-  }
-  document.getElementById("banana_char_triggers").value = preset.triggers || "";
-  document.getElementById("banana_char_user_text").value = conversation.user?.text || "";
-  document.getElementById("banana_char_model_text").value = conversation.model?.text || "";
-  let userImage = "";
-  let modelImage = "";
-  if (conversation.user?.imageId && conversation.user.imageId.startsWith("cfgimg_")) {
-    userImage = await getConfigImage(conversation.user.imageId) || "";
-  }
-  if (conversation.model?.imageId && conversation.model.imageId.startsWith("cfgimg_")) {
-    modelImage = await getConfigImage(conversation.model.imageId) || "";
-  }
-  updateBananaImageUI("user", userImage);
-  updateBananaImageUI("model", modelImage);
-  saveSettingsDebounced26();
-}
-function updateBananaCharacterPreset() {
-  const settings3 = extension_settings35[extensionName];
-  const presetId = settings3.bananaCharacterPresetId;
-  if (!presetId || !settings3.bananaCharacterPresets[presetId]) {
-    alert('\u6CA1\u6709\u6D3B\u52A8\u7684 Banana \u89D2\u8272\u9884\u8BBE\u53EF\u4FDD\u5B58\u3002\u8BF7\u5148"\u53E6\u5B58\u4E3A"\u4E00\u4E2A\u65B0\u9884\u8BBE\u3002');
-    return;
-  }
-  stylishConfirm(`\u786E\u5B9A\u8981\u8986\u76D6\u5F53\u524D Banana \u89D2\u8272\u9884\u8BBE "${presetId}" \u5417\uFF1F`).then((confirmed) => {
-    if (confirmed) {
-      saveCurrentBananaCharacterData(presetId);
-      alert(`Banana \u89D2\u8272\u9884\u8BBE "${presetId}" \u5DF2\u66F4\u65B0\u3002`);
+  const saveText = () => {
+    const data = getChatCharacters();
+    const preset = activePreset("bananaCharacter");
+    preset.triggers = document.getElementById("banana_char_triggers").value;
+    for (const role of ["user", "model"]) {
+      preset.conversation[role].text = document.getElementById(`banana_char_${role}_text`).value;
     }
-  });
-}
-function saveBananaCharacterPresetAs() {
-  stylInput("\u8BF7\u8F93\u5165\u65B0 Banana \u89D2\u8272\u9884\u8BBE\u7684\u540D\u79F0").then((result) => {
-    if (result && result.trim() !== "") {
-      const settings3 = extension_settings35[extensionName];
-      saveCurrentBananaCharacterData(result);
-      settings3.bananaCharacterPresetId = result;
-      loadBananaCharacterPresetList();
-      alert(`Banana \u89D2\u8272\u9884\u8BBE "${result}" \u5DF2\u4FDD\u5B58\u3002`);
-    }
-  });
-}
-function createNewBananaCharacterPreset() {
-  stylInput("\u8BF7\u8F93\u5165\u65B0 Banana \u89D2\u8272\u9884\u8BBE\u7684\u540D\u79F0").then((result) => {
-    if (result && result.trim() !== "") {
-      const settings3 = extension_settings35[extensionName];
-      if (settings3.bananaCharacterPresets[result]) {
-        alert(`Banana \u89D2\u8272\u9884\u8BBE "${result}" \u5DF2\u5B58\u5728\uFF0C\u8BF7\u4F7F\u7528\u5176\u4ED6\u540D\u79F0\u3002`);
-        return;
-      }
-      settings3.bananaCharacterPresets[result] = {
-        triggers: "",
-        conversation: {
-          user: { text: "", imageId: "" },
-          model: { text: "", imageId: "" }
-        }
-      };
-      settings3.bananaCharacterPresetId = result;
-      saveSettingsDebounced26();
-      loadBananaCharacterPresetList();
-      loadBananaCharacterPreset();
-      toastr.success(`\u7A7A\u767D Banana \u89D2\u8272\u9884\u8BBE "${result}" \u5DF2\u521B\u5EFA\u3002`);
-    }
-  });
-}
-function renameBananaCharacterPreset() {
-  const settings3 = extension_settings35[extensionName];
-  const currentName = settings3.bananaCharacterPresetId;
-  if (!currentName || !settings3.bananaCharacterPresets[currentName]) {
-    alert("\u6CA1\u6709\u6D3B\u52A8\u7684 Banana \u89D2\u8272\u9884\u8BBE\u53EF\u91CD\u547D\u540D\u3002");
-    return;
-  }
-  if (currentName === "\u9ED8\u8BA4") {
-    alert("\u9ED8\u8BA4\u9884\u8BBE\u4E0D\u80FD\u91CD\u547D\u540D\u3002");
-    return;
-  }
-  stylInput("\u8BF7\u8F93\u5165\u65B0\u7684 Banana \u89D2\u8272\u9884\u8BBE\u540D\u79F0", currentName).then((newName) => {
-    if (newName && newName.trim() !== "" && newName !== currentName) {
-      if (settings3.bananaCharacterPresets[newName]) {
-        alert("\u8BE5\u540D\u79F0\u5DF2\u5B58\u5728\uFF0C\u8BF7\u6362\u4E00\u4E2A\u540D\u79F0\u3002");
-        return;
-      }
-      settings3.bananaCharacterPresets[newName] = settings3.bananaCharacterPresets[currentName];
-      delete settings3.bananaCharacterPresets[currentName];
-      settings3.bananaCharacterPresetId = newName;
-      saveSettingsDebounced26();
-      loadBananaCharacterPresetList();
-      try {
-        if (typeof window.loadSilterTavernChatu8Settings === "function") {
-          window.loadSilterTavernChatu8Settings();
-        }
-      } catch (error) {
-        console.warn("Failed to refresh UI after renaming preset:", error);
-      }
-      toastr.success(`Banana \u89D2\u8272\u9884\u8BBE\u5DF2\u91CD\u547D\u540D\u4E3A "${newName}"`);
-    }
-  });
-}
-async function saveCurrentBananaCharacterData(presetId) {
-  const settings3 = extension_settings35[extensionName];
-  const existingPreset = settings3.bananaCharacterPresets[presetId];
-  const userImgSrc = document.getElementById("banana_char_user_image").src;
-  const modelImgSrc = document.getElementById("banana_char_model_image").src;
-  const existingUserImageId = existingPreset?.conversation?.user?.imageId || "";
-  const existingModelImageId = existingPreset?.conversation?.model?.imageId || "";
-  let userImageId = "";
-  let modelImageId = "";
-  if (userImgSrc.startsWith("data:image")) {
-    if (existingUserImageId && existingUserImageId.startsWith("cfgimg_")) {
-      await deleteConfigImage(existingUserImageId).catch((err) => console.warn("[Character] \u5220\u9664\u65E7\u7528\u6237\u56FE\u7247\u5931\u8D25:", err));
-    }
-    userImageId = await saveConfigImage(userImgSrc);
-    console.log("[Character] Banana \u7528\u6237\u56FE\u7247\u5DF2\u4FDD\u5B58:", userImageId);
-  }
-  if (modelImgSrc.startsWith("data:image")) {
-    if (existingModelImageId && existingModelImageId.startsWith("cfgimg_")) {
-      await deleteConfigImage(existingModelImageId).catch((err) => console.warn("[Character] \u5220\u9664\u65E7\u6A21\u578B\u56FE\u7247\u5931\u8D25:", err));
-    }
-    modelImageId = await saveConfigImage(modelImgSrc);
-    console.log("[Character] Banana \u6A21\u578B\u56FE\u7247\u5DF2\u4FDD\u5B58:", modelImageId);
-  }
-  const preset = {
-    triggers: document.getElementById("banana_char_triggers").value,
-    conversation: {
-      user: {
-        text: document.getElementById("banana_char_user_text").value,
-        imageId: userImageId
-      },
-      model: {
-        text: document.getElementById("banana_char_model_text").value,
-        imageId: modelImageId
-      }
-    }
+    saveChatCharacters(data, true);
   };
-  settings3.bananaCharacterPresets[presetId] = preset;
-  saveSettingsDebounced26();
-}
-async function deleteBananaCharacterPreset() {
-  const settings3 = extension_settings35[extensionName];
-  const presetId = document.getElementById("banana_char_preset_id")?.value;
-  if (Object.keys(settings3.bananaCharacterPresets).length <= 1) {
-    alert("\u4E0D\u80FD\u5220\u9664\u6700\u540E\u4E00\u4E2A\u9884\u8BBE\u3002");
-    return;
+  container.find("#banana_char_triggers, #banana_char_user_text, #banana_char_model_text").on("input", saveText);
+  for (const role of ["user", "model"]) {
+    const input = document.getElementById(`banana_char_${role}_image_input`);
+    const remove = document.getElementById(`banana_char_${role}_image_remove`);
+    const box = document.getElementById(`banana_char_${role}_image_container`);
+    box.onclick = event => {
+      if (event.target !== input && !remove.contains(event.target)) input.click();
+    };
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return;
+      input.value = "";
+      const data = getChatCharacters();
+      const preset = activePreset("bananaCharacter");
+      try {
+        const id = await saveCharacterImage(data, file, { mimeType: file.type });
+        if (!characterStore.isCurrent(data) || preset !== activePreset("bananaCharacter")) return;
+        preset.conversation[role].imageId = id;
+        saveChatCharacters(data);
+        loadBananaCharacterPreset();
+      } catch (error) {
+        toastr.error("保存参考图失败 " + error.message);
+      }
+    };
+    remove.onclick = () => {
+      delete activePreset("bananaCharacter").conversation[role].imageId;
+      updateBananaImageUI(role, "");
+      saveChatCharacters(getChatCharacters());
+    };
   }
-  const confirmed = await stylishConfirm(`\u662F\u5426\u786E\u5B9A\u5220\u9664\u8BE5 Banana \u89D2\u8272\u9884\u8BBE "${presetId}"`);
-  if (confirmed) {
-    const preset = settings3.bananaCharacterPresets[presetId];
-    if (preset?.conversation?.user?.imageId && preset.conversation.user.imageId.startsWith("cfgimg_")) {
-      await deleteConfigImage(preset.conversation.user.imageId).catch((err) => console.warn("[Character] \u5220\u9664\u7528\u6237\u56FE\u7247\u5931\u8D25:", err));
+}
+function loadBananaCharacterPreset() {
+  const preset = activePreset("bananaCharacter");
+  document.getElementById("banana_char_triggers").value = preset.triggers || "";
+  for (const role of ["user", "model"]) {
+    const { text, imageId } = preset.conversation[role];
+    document.getElementById(`banana_char_${role}_text`).value = text || "";
+    updateBananaImageUI(role, "");
+    if (imageId) {
+      getConfigImage(imageId).then(image => {
+        if (preset === activePreset("bananaCharacter") && imageId === preset.conversation[role].imageId) updateBananaImageUI(role, image);
+      }).catch(error => console.warn("加载参考图失败", error));
     }
-    if (preset?.conversation?.model?.imageId && preset.conversation.model.imageId.startsWith("cfgimg_")) {
-      await deleteConfigImage(preset.conversation.model.imageId).catch((err) => console.warn("[Character] \u5220\u9664\u6A21\u578B\u56FE\u7247\u5931\u8D25:", err));
-    }
-    delete settings3.bananaCharacterPresets[presetId];
-    settings3.bananaCharacterPresetId = Object.keys(settings3.bananaCharacterPresets)[0];
-    loadBananaCharacterPresetList();
-    await loadBananaCharacterPreset();
-    saveSettingsDebounced26();
   }
 }
-var setupBananaImageUpload, updateBananaImageUI;
+var updateBananaImageUI;
 var init_bananaCharacter = __esm({
   "utils/settings/character/bananaCharacter.js"() {
-    init_config();
-    init_ui_common();
     init_configDatabase();
-    setupBananaImageUpload = (role) => {
-      const container = document.getElementById(`banana_char_${role}_image_container`);
-      const img = document.getElementById(`banana_char_${role}_image`);
-      const placeholder = container.querySelector(".st-chatu8-image-placeholder");
-      const removeBtn = document.getElementById(`banana_char_${role}_image_remove`);
-      const input = document.getElementById(`banana_char_${role}_image_input`);
-      if (!container || !img || !placeholder || !removeBtn || !input) return;
-      container.addEventListener("click", (event) => {
-        if (event.target !== removeBtn && !removeBtn.contains(event.target)) {
-          input.click();
-        }
-      });
-      input.addEventListener("change", () => {
-        if (input.files && input.files[0]) {
-          const reader = new FileReader();
-          reader.onload = (e) => {
-            img.src = e.target.result;
-            img.style.display = "block";
-            placeholder.style.display = "none";
-            removeBtn.style.display = "block";
-          };
-          reader.readAsDataURL(input.files[0]);
-        }
-      });
-      removeBtn.addEventListener("click", () => {
-        img.src = "";
-        img.style.display = "none";
-        placeholder.style.display = "block";
-        removeBtn.style.display = "none";
-        input.value = "";
-      });
-    };
     updateBananaImageUI = (role, imageData) => {
       const img = document.getElementById(`banana_char_${role}_image`);
       const container = document.getElementById(`banana_char_${role}_image_container`);
@@ -40478,6 +36112,7 @@ async function handleAutocomplete(inputEl, resultsEl) {
     const limit = parseInt(settings3.vocabulary_search_limit, 10);
     const sortBy = settings3.vocabulary_search_sort;
     const results = await dbs.searchTags(query, { startsWith, limit, sortBy });
+    if (inputEl.value !== text || !inputEl.isConnected) return;
     resultsEl.innerHTML = "";
     if (results.length > 0) {
       results.forEach((tag) => {
@@ -40596,360 +36231,89 @@ var init_tagAutocomplete = __esm({
   }
 });
 
-// utils/settings/character/selectSearch.js
-
-function createSearchInput(select, config) {
-  let searchInput = document.getElementById(config.searchId);
-  if (searchInput) {
-    return searchInput;
-  }
-  searchInput = document.createElement("input");
-  searchInput.type = "text";
-  searchInput.id = config.searchId;
-  searchInput.className = "st-chatu8-text-input st-chatu8-select-search";
-  searchInput.placeholder = config.placeholder;
-  const selectParent = select.parentElement;
-  if (!selectParent) return searchInput;
-  if (selectParent.classList.contains("st-chatu8-profile-controls")) {
-    const grandParent = selectParent.parentElement;
-    if (grandParent) {
-      grandParent.insertBefore(searchInput, selectParent);
-    }
-  } else {
-    const grandParent = selectParent.parentElement;
-    if (grandParent) {
-      grandParent.insertBefore(searchInput, selectParent);
-    }
-  }
-  return searchInput;
-}
-function matchesSearch(presetName, presetData, keyword, hasNames) {
-  const lowerKeyword = keyword.toLowerCase();
-  if (presetName.toLowerCase().includes(lowerKeyword)) {
-    return true;
-  }
-  if (hasNames && presetData) {
-    if (presetData.nameCN && presetData.nameCN.toLowerCase().includes(lowerKeyword)) {
-      return true;
-    }
-    if (presetData.nameEN && presetData.nameEN.toLowerCase().includes(lowerKeyword)) {
-      return true;
-    }
-  }
-  return false;
-}
-function filterSelectOptions(select, config, keyword) {
-  const settings3 = extension_settings37[extensionName];
-  const presets = settings3[config.dataSource] || {};
-  const currentValue = select.value;
-  select.innerHTML = "";
-  if (config.defaultOption) {
-    const defaultOpt = document.createElement("option");
-    defaultOpt.value = "";
-    defaultOpt.textContent = config.defaultOption;
-    select.add(defaultOpt);
-  }
-  const matchedOptions = [];
-  for (const presetName in presets) {
-    const presetData = presets[presetName];
-    if (!keyword || matchesSearch(presetName, presetData, keyword, config.hasNames)) {
-      const option = document.createElement("option");
-      option.value = presetName;
-      if (config.hasNames && presetData && (presetData.nameCN || presetData.nameEN)) {
-        const nameParts = [presetName];
-        if (presetData.nameCN || presetData.nameEN) {
-          const names = [presetData.nameCN, presetData.nameEN].filter(Boolean).join(" / ");
-          nameParts.push(`(${names})`);
-        }
-        option.textContent = nameParts.join(" ");
-      } else {
-        option.textContent = presetName;
-      }
-      select.add(option);
-      matchedOptions.push(presetName);
-    }
-  }
-  if (keyword && config.defaultOption) {
-    select.value = "";
-  } else if (currentValue && matchedOptions.includes(currentValue)) {
-    select.value = currentValue;
-  } else if (keyword && matchedOptions.length === 1) {
-    select.value = matchedOptions[0];
-  } else if (select.options.length > 0) {
-    select.selectedIndex = 0;
+// Character editing and chat lifecycle
+const OUTFIT_FIELDS = ["nameCN", "nameEN", "upperBody", "upperBodyBack", "fullBody", "fullBodyBack"];
+function bindPresetFields(key, prefix, fields, onTextEdit) {
+  for (const field of [...fields, "photoPrompt", "sendPhoto", "sendAudio"]) {
+    const id = field.replace(/[A-Z]/g, letter => "_" + letter.toLowerCase());
+    const el = document.getElementById(prefix + "_" + (fields.includes(field) ? field : id));
+    if (!el) continue;
+    const checkbox = el.type === "checkbox";
+    $(el).on(checkbox ? "change" : "input", () => {
+      if (!characterEditor.isBound()) return;
+      activePreset(key)[field] = checkbox ? el.checked : el.value;
+      saveChatCharacters(getChatCharacters(), !checkbox);
+      if (!checkbox && field !== "photoPrompt") onTextEdit();
+    });
   }
 }
-function initSelectSearch(config) {
-  const select = document.getElementById(config.selectId);
-  if (!select) return;
-  const searchInput = createSearchInput(select, config);
-  searchInput.addEventListener("input", (e) => {
-    const keyword = e.target.value.trim();
-    filterSelectOptions(select, config, keyword);
-  });
-  setTimeout(() => {
-    filterSelectOptions(select, config, "");
-  }, 500);
-}
-function initAllSelectSearch(container) {
-  SEARCH_CONFIG.presets.forEach((config) => {
-    initSelectSearch(config);
-  });
-  SEARCH_CONFIG.selectors.forEach((config) => {
-    initSelectSearch(config);
-  });
-}
-function refreshAllSelectSearch() {
-  const allConfigs = [...SEARCH_CONFIG.presets, ...SEARCH_CONFIG.selectors];
-  allConfigs.forEach((config) => {
-    const searchInput = document.getElementById(config.searchId);
-    const select = document.getElementById(config.selectId);
-    if (!select) return;
-    const keyword = searchInput ? searchInput.value.trim() : "";
-    filterSelectOptions(select, config, keyword);
-  });
-}
-var SEARCH_CONFIG;
-var init_selectSearch = __esm({
-  "utils/settings/character/selectSearch.js"() {
-    init_config();
-    SEARCH_CONFIG = {
-      // 预设选择器配置
-      presets: [
-        {
-          selectId: "character_preset_id",
-          searchId: "character_preset_search",
-          placeholder: "\u641C\u7D22\u89D2\u8272\u9884\u8BBE...",
-          dataSource: "characterPresets",
-          hasNames: true,
-          defaultOption: "-- \u65E0 --"
-        },
-        {
-          selectId: "outfit_preset_id",
-          searchId: "outfit_preset_search",
-          placeholder: "\u641C\u7D22\u670D\u88C5\u9884\u8BBE...",
-          dataSource: "outfitPresets",
-          hasNames: true,
-          defaultOption: "-- \u65E0 --"
-        },
-        {
-          selectId: "character_enable_preset_id",
-          searchId: "character_enable_preset_search",
-          placeholder: "\u641C\u7D22\u89D2\u8272\u542F\u7528\u9884\u8BBE...",
-          dataSource: "characterEnablePresets",
-          hasNames: false,
-          defaultOption: "-- \u65E0 --"
-        },
-        {
-          selectId: "outfit_enable_preset_id",
-          searchId: "outfit_enable_preset_search",
-          placeholder: "\u641C\u7D22\u670D\u88C5\u542F\u7528\u9884\u8BBE...",
-          dataSource: "outfitEnablePresets",
-          hasNames: false,
-          defaultOption: "-- \u65E0 --"
-        },
-        {
-          selectId: "character_common_preset_id",
-          searchId: "character_common_preset_search",
-          placeholder: "\u641C\u7D22\u901A\u7528\u89D2\u8272\u9884\u8BBE...",
-          dataSource: "characterCommonPresets",
-          hasNames: false,
-          defaultOption: "-- \u65E0 --"
-        },
-        {
-          selectId: "banana_char_preset_id",
-          searchId: "banana_char_preset_search",
-          placeholder: "\u641C\u7D22Banana\u89D2\u8272\u9884\u8BBE...",
-          dataSource: "bananaCharacterPresets",
-          hasNames: false,
-          defaultOption: "-- \u65E0 --"
-        }
-      ],
-      // 添加选择器配置
-      selectors: [
-        {
-          selectId: "char_outfit_selector",
-          searchId: "char_outfit_selector_search",
-          placeholder: "\u641C\u7D22\u670D\u88C5...",
-          dataSource: "outfitPresets",
-          hasNames: true,
-          defaultOption: "-- \u9009\u62E9\u670D\u88C5 --"
-        },
-        {
-          selectId: "character_enable_selector",
-          searchId: "character_enable_selector_search",
-          placeholder: "\u641C\u7D22\u89D2\u8272...",
-          dataSource: "characterPresets",
-          hasNames: true,
-          defaultOption: "-- \u9009\u62E9\u89D2\u8272 --"
-        },
-        {
-          selectId: "outfit_enable_selector",
-          searchId: "outfit_enable_selector_search",
-          placeholder: "\u641C\u7D22\u670D\u88C5...",
-          dataSource: "outfitPresets",
-          hasNames: true,
-          defaultOption: "-- \u9009\u62E9\u670D\u88C5 --"
-        },
-        {
-          selectId: "character_common_selector",
-          searchId: "character_common_selector_search",
-          placeholder: "\u641C\u7D22\u89D2\u8272...",
-          dataSource: "characterPresets",
-          hasNames: true,
-          defaultOption: "-- \u9009\u62E9\u89D2\u8272 --"
-        }
-      ]
-    };
+function refreshCharacterSettings() {
+  if (!characterEditor) return;
+  const ctx = getContext();
+  const ready = !!(ctx?.chatId && ctx.chatMetadata);
+  const title = document.getElementById("ch-chat-name");
+  title.textContent = ready ? ctx.chatId : "未打开会话";
+  title.title = title.textContent;
+  document.getElementById("ch-character-workspace").hidden = !ready;
+  document.getElementById("ch-character-empty").hidden = ready;
+  document.getElementById("ch-character-status").hidden = !ready;
+  if (!characterEditor.isBound()) {
+    updateCharacterStatus("ready");
+    document.querySelectorAll("[data-ch-role-dialog]").forEach(el => {
+      el.dispatchEvent(new Event("ch-dispose"));
+      el.remove();
+    });
+    document.querySelectorAll("#ch-tab-character .ch-autocomplete-results").forEach(el => el.replaceChildren());
   }
-});
-
-// utils/settings/character/index.js
-
+  characterEditor.refresh();
+}
 function initCharacterSettings(container) {
-  console.log("[Character] Initializing character settings...");
-  ensureCharacterSettings();
-  if (!isCharacterInitialized) {
-    setupSubNavigation(container);
-    setupCharacterControls(container);
-    setupOutfitControls(container);
-    setupCharacterEnableControls(container);
-    setupOutfitEnableControls(container);
-    setupCharacterCommonControls(container);
-    setupBananaCharacterControls(container);
-    setupInjectionTemplateControls(container);
-    initTagAutocomplete();
-    initAllSelectSearch(container);
-    isCharacterInitialized = true;
-  }
-  console.log("[Character] Character settings initialized");
-}
-function refreshCharacterSettings(container) {
-  console.log("[Character] Refreshing character settings...");
-  ensureCharacterSettings();
-  loadCharacterPresetList();
-  loadCharacterPreset();
-  loadOutfitPresetList();
-  loadOutfitPreset();
-  loadCharacterEnablePresetList();
-  loadCharacterEnablePreset();
-  loadCharacterSelector();
-  loadOutfitEnablePresetList();
-  loadOutfitEnablePreset();
-  loadOutfitEnableSelector();
-  loadCharacterCommonPresetList();
-  loadCharacterCommonPreset();
-  loadCharacterCommonSelector();
-  loadBananaCharacterPresetList();
-  loadBananaCharacterPreset();
-  updateInjectionTemplateUI(container);
-  refreshAllSelectSearch();
-  resetSubNavigation(container);
-  console.log("[Character] Character settings refreshed");
-}
-function ensureCharacterSettings() {
-  const settings3 = extension_settings38[extensionName];
-  if (!settings3.characterPresets) {
-    settings3.characterPresets = JSON.parse(JSON.stringify(defaultCharacterSettings.characterPresets));
-  }
-  if (!settings3.characterPresetId) {
-    settings3.characterPresetId = defaultCharacterSettings.characterPresetId;
-  }
-  if (!settings3.outfitPresets) {
-    settings3.outfitPresets = JSON.parse(JSON.stringify(defaultCharacterSettings.outfitPresets));
-  }
-  if (!settings3.outfitPresetId) {
-    settings3.outfitPresetId = defaultCharacterSettings.outfitPresetId;
-  }
-  if (!settings3.characterAI) {
-    settings3.characterAI = JSON.parse(JSON.stringify(defaultCharacterSettings.characterAI));
-  }
-  if (!settings3.outfitAI) {
-    settings3.outfitAI = JSON.parse(JSON.stringify(defaultCharacterSettings.outfitAI));
-  }
-  if (!settings3.characterEnablePresets) {
-    settings3.characterEnablePresets = JSON.parse(JSON.stringify(defaultCharacterSettings.characterEnablePresets));
-  }
-  if (!settings3.characterEnablePresetId) {
-    settings3.characterEnablePresetId = defaultCharacterSettings.characterEnablePresetId;
-  }
-  if (!settings3.outfitEnablePresets) {
-    settings3.outfitEnablePresets = JSON.parse(JSON.stringify(defaultCharacterSettings.outfitEnablePresets));
-  }
-  if (!settings3.outfitEnablePresetId) {
-    settings3.outfitEnablePresetId = defaultCharacterSettings.outfitEnablePresetId;
-  }
-  if (!settings3.characterCommonPresets) {
-    settings3.characterCommonPresets = JSON.parse(JSON.stringify(defaultCharacterSettings.characterCommonPresets));
-  }
-  if (!settings3.characterCommonPresetId) {
-    settings3.characterCommonPresetId = defaultCharacterSettings.characterCommonPresetId;
-  }
-  if (!settings3.bananaCharacterPresets) {
-    settings3.bananaCharacterPresets = {
-      "\u9ED8\u8BA4": {
-        triggers: "\u89E6\u53D1\u8BCD1|\u89E6\u53D1\u8BCD2",
-        conversation: {
-          user: { text: "", image: "" },
-          model: { text: "", image: "" }
-        }
-      }
-    };
-  }
-  if (!settings3.bananaCharacterPresetId) {
-    settings3.bananaCharacterPresetId = "\u9ED8\u8BA4";
-  }
-  migrateCharacterSettings(settings3);
-  ensureInjectionTemplatesInit();
-}
-function setupSubNavigation(container) {
-  const charRoot = container.find("#st-chatu8-tab-character").length ? container.find("#st-chatu8-tab-character") : container;
-  charRoot.find(".st-chatu8-sub-nav-link").off("click").on("click", function(e) {
-    e.preventDefault();
-    const subTabId = $(this).data("sub-tab");
-    charRoot.find(".st-chatu8-sub-nav-link").removeClass("active");
-    $(this).addClass("active");
-    charRoot.find(".st-chatu8-sub-tab-content").css("display", "none");
-    charRoot.find(`#${subTabId}`).css("display", "block");
+  const root = document.getElementById("ch-tab-character");
+  characterEditor = bindCharacterEditor(root, {
+    store: characterStore, ask: askCharacterName, confirm: confirmCharacterAction, warn: msg => toastr.warning(msg),
+    updateEnabled: updateCharacterEntries, exportPresets: exportChatPresets, importPresets: importChatPresets,
+    load(data) {
+      loadCharacterPresetData(data.characterPresetId);
+      loadOutfitPresetData(data.outfitPresetId);
+      loadBananaCharacterPreset();
+      updateInjectionTemplateUI($(root));
+    }
   });
-  const allSubNavLinks = charRoot.find(".st-chatu8-sub-nav-link");
-  const firstLink = allSubNavLinks.first();
-  if (firstLink.length > 0) {
-    allSubNavLinks.removeClass("active");
-    firstLink.addClass("active");
-    const firstSubTabId = firstLink.data("sub-tab");
-    charRoot.find(".st-chatu8-sub-tab-content").css("display", "none");
-    charRoot.find(`#${firstSubTabId}`).css("display", "block");
+  setupCharacterControls(container);
+  setupOutfitControls(container);
+  setupCharacterEnableControls(container);
+  setupBananaCharacterControls(container);
+  setupInjectionTemplateControls($(root));
+  initTagAutocomplete();
+  const nav = root.querySelector(".ch-role-nav");
+  const more = nav.querySelector("select");
+  function activate(name) {
+    const buttons = nav.querySelectorAll("button");
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.page === name));
+    more.value = Array.from(buttons).some(button => button.dataset.page === name) ? "" : name;
+    for (const tab of root.querySelectorAll(".st-chatu8-sub-tab-content")) {
+      tab.style.display = tab.id === "ch-sub-tab-" + name ? "block" : "none";
+    }
   }
+  nav.querySelectorAll("button").forEach(btn => btn.onclick = () => activate(btn.dataset.page));
+  more.onchange = () => activate(more.value);
+  document.getElementById("ch-character-status").onclick = characterStore.flush;
+  eventSource.on(event_types5.CHAT_CHANGED, refreshCharacterSettings);
+  window.addEventListener("pagehide", characterStore.flush);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) characterStore.flush();
+  });
+  refreshCharacterSettings();
 }
-function resetSubNavigation(container) {
-  const charRoot = container.find("#st-chatu8-tab-character").length ? container.find("#st-chatu8-tab-character") : container;
-  const allSubNavLinks = charRoot.find(".st-chatu8-sub-nav-link");
-  const firstLink = allSubNavLinks.first();
-  if (firstLink.length > 0) {
-    allSubNavLinks.removeClass("active");
-    firstLink.addClass("active");
-    const firstSubTabId = firstLink.data("sub-tab");
-    charRoot.find(".st-chatu8-sub-tab-content").css("display", "none");
-    charRoot.find(`#${firstSubTabId}`).css("display", "block");
-  }
-}
-var isCharacterInitialized;
 var init_character = __esm({
   "utils/settings/character/index.js"() {
     init_config();
-    init_character_config();
     init_characterPreset();
     init_outfitPreset();
     init_characterEnable();
-    init_outfitEnable();
-    init_characterCommon();
     init_bananaCharacter();
     init_tagAutocomplete();
-    init_selectSearch();
     init_injectionTemplates();
-    init_crypto();
-    isCharacterInitialized = false;
   }
 });
 
@@ -41161,6 +36525,8 @@ function parseOutfitData3(content) {
   return data;
 }
 async function handleExtractedData(extracted, metadata = {}) {
+  const settings3 = getChatCharacters();
+  if (!characterStore.isCurrent(settings3)) return;
   const { characters, outfits } = extracted;
   const { generationContext = "", generationWorldBook = "", generationVariables = {} } = metadata;
   let message = "\u68C0\u6D4B\u5230\u4EE5\u4E0B\u5185\u5BB9:\n\n";
@@ -41183,20 +36549,19 @@ async function handleExtractedData(extracted, metadata = {}) {
     message += "\n";
   }
   message += "\u662F\u5426\u5F55\u5165\u8FD9\u4E9B\u6570\u636E?";
-  const confirmed = await stylishConfirm(message);
+  const confirmed = await confirmCharacterAction(message);
+  if (!characterStore.isCurrent(settings3)) return;
   if (!confirmed) {
     return;
   }
-  const settings3 = extension_settings39[extensionName];
   const createdCharacters = [];
   const createdOutfits = [];
-  const stContext = getContext11();
-  const cardPrefix = stContext?.name2 ? `[${stContext.name2}]` : "";
   const outfitOwnershipMap = {};
   for (const outfitData of outfits) {
-    const presetName = cardPrefix ? `${cardPrefix}${outfitData.nameCN}` : outfitData.nameCN;
+    const presetName = outfitData.nameCN;
     if (settings3.outfitPresets[presetName]) {
-      const overwrite = await stylishConfirm(`\u670D\u88C5 "${presetName}" \u5DF2\u5B58\u5728,\u662F\u5426\u8986\u76D6?`);
+      const overwrite = await confirmCharacterAction(`\u670D\u88C5 "${presetName}" \u5DF2\u5B58\u5728,\u662F\u5426\u8986\u76D6?`);
+      if (!characterStore.isCurrent(settings3)) return;
       if (!overwrite) continue;
     }
     settings3.outfitPresets[presetName] = {
@@ -41215,17 +36580,19 @@ async function handleExtractedData(extracted, metadata = {}) {
     }
   }
   for (const charData of characters) {
-    const presetName = cardPrefix ? `${cardPrefix}${charData.nameCN}` : charData.nameCN;
+    const presetName = charData.nameCN;
     if (settings3.characterPresets[presetName]) {
-      const overwrite = await stylishConfirm(`\u89D2\u8272 "${presetName}" \u5DF2\u5B58\u5728,\u662F\u5426\u8986\u76D6?`);
+      const overwrite = await confirmCharacterAction(`\u89D2\u8272 "${presetName}" \u5DF2\u5B58\u5728,\u662F\u5426\u8986\u76D6?`);
+      if (!characterStore.isCurrent(settings3)) return;
       if (!overwrite) continue;
     }
     const matchedOutfitNames = [];
     if (charData.matchedOutfits && charData.matchedOutfits.length > 0) {
       for (const outfitData of charData.matchedOutfits) {
-        const outfitName = cardPrefix ? `${cardPrefix}${outfitData.nameCN}` : outfitData.nameCN;
+        const outfitName = outfitData.nameCN;
         if (settings3.outfitPresets[outfitName]) {
-          const overwrite = await stylishConfirm(`\u670D\u88C5 "${outfitName}" \u5DF2\u5B58\u5728,\u662F\u5426\u8986\u76D6?`);
+          const overwrite = await confirmCharacterAction(`\u670D\u88C5 "${outfitName}" \u5DF2\u5B58\u5728,\u662F\u5426\u8986\u76D6?`);
+          if (!characterStore.isCurrent(settings3)) return;
           if (!overwrite) continue;
         }
         settings3.outfitPresets[outfitName] = {
@@ -41283,7 +36650,7 @@ async function handleExtractedData(extracted, metadata = {}) {
     const matchedPresetNames = /* @__PURE__ */ new Set();
     for (const charData of characters) {
       if (charData.nameEN && normalizeOwnerName(charData.nameEN) === normalizedOwner) {
-        const presetName = cardPrefix ? `${cardPrefix}${charData.nameCN}` : charData.nameCN;
+        const presetName = charData.nameCN;
         matchedPresetNames.add(presetName);
       }
     }
@@ -41311,24 +36678,21 @@ async function handleExtractedData(extracted, metadata = {}) {
       console.log(`ChatU8: \u670D\u88C5 "${outfitName}" \u5DF2\u5F52\u5C5E\u5230 ${matchCount} \u4E2A\u540C\u540D\u89D2\u8272`);
     }
   }
-  const characterTab = $("#st-chatu8-tab-character");
-  if (characterTab.length) {
-    refreshCharacterSettings(characterTab);
-  }
-  if (createdOutfits.length > 0) {
-    saveSettingsDebounced27();
+  if (createdCharacters.length || createdOutfits.length) {
+    saveChatCharacters(settings3);
+    refreshCharacterSettings();
   }
   if (createdCharacters.length > 0) {
-    const enable = await stylishConfirm(
+    const enable = await confirmCharacterAction(
       `\u662F\u5426\u5728\u5F53\u524D\u89D2\u8272\u542F\u7528\u5217\u8868\u4E2D\u542F\u7528\u8FD9 ${createdCharacters.length} \u4E2A\u89D2\u8272?`
     );
+    if (!characterStore.isCurrent(settings3)) return;
     if (enable) {
-      const currentPresetId = settings3.characterEnablePresetId;
-      if (currentPresetId && settings3.characterEnablePresets[currentPresetId]) {
-        const enablePreset = settings3.characterEnablePresets[currentPresetId];
-        enablePreset.characters = [.../* @__PURE__ */ new Set([...enablePreset.characters, ...createdCharacters])];
-        saveSettingsDebounced27();
-      }
+      const list = settings3.characterEnablePresets[settings3.characterEnablePresetId].characters;
+      const existing = list.map(entry => normalizeCharacterEnableEntry(entry).characterPresetName);
+      updateCharacterEntries(settings3, [...new Set([...existing, ...createdCharacters])]);
+      saveChatCharacters(settings3);
+      refreshCharacterSettings();
     }
   }
   let summary = "\u5F55\u5165\u5B8C\u6210!\n\n";
@@ -41670,6 +37034,8 @@ function LLM_CHAR_DESIGN(prompt2, options = {}) {
   });
 }
 async function handleCharacterDesignRequest(el) {
+  const library = getChatCharacters();
+  if (!characterStore.isCurrent(library)) return toastr.warning("请先打开聊天");
   console.log("[characterGen] Starting character design request...");
   try {
     let findUserDemandMessageIndex2 = function(messages) {
@@ -41681,6 +37047,7 @@ async function handleCharacterDesignRequest(el) {
       return -1;
     };
     const popupResult = await showUserDemandPopup();
+    if (!characterStore.isCurrent(library)) return;
     if (popupResult === null) {
       console.log("[characterGen] User cancelled the request");
       toastr.info("\u5DF2\u53D6\u6D88\u89D2\u8272\u751F\u6210");
@@ -41731,6 +37098,7 @@ async function handleCharacterDesignRequest(el) {
     if (!prompt2 || prompt2.length === 0) {
       throw new Error('\u672A\u80FD\u83B7\u53D6\u5230\u63D0\u793A\u8BCD\uFF0C\u8BF7\u68C0\u67E5 LLM \u8BBE\u7F6E\u4E2D"\u89D2\u8272/\u670D\u88C5\u8BBE\u8BA1"\u7684\u4E0A\u4E0B\u6587\u9884\u8BBE\u914D\u7F6E');
     }
+    if (library !== getChatCharacters()) throw new Error("会话已切换，请在当前聊天重新发起请求");
     const characterListText = generateCharacterListText(characterTriggerText);
     const outfitEnableListText = generateOutfitEnableListText();
     const commonCharacterListText = generateCommonCharacterListText();
@@ -41757,9 +37125,9 @@ async function handleCharacterDesignRequest(el) {
       console.log("[characterGen] \u5DF2\u5C06", userUploadedImages.length, "\u5F20\u56FE\u7247\u9644\u52A0\u5230\u6D88\u606F\u7D22\u5F15", userDemandMessageIndex);
     }
     try {
-      const characterImages = await getEnabledCharacterImages(characterTriggerText);
-      const outfitImages = await getEnabledOutfitImages();
-      const commonCharacterImagesData = await getCommonCharacterImages();
+      const characterImages = await getEnabledCharacterImages(characterTriggerText, library);
+      const outfitImages = await getEnabledOutfitImages(library);
+      const commonCharacterImagesData = await getCommonCharacterImages(library);
       const allCharacterOutfitImages = [...characterImages, ...outfitImages, ...commonCharacterImagesData];
       if (allCharacterOutfitImages.length > 0 && userDemandMessageIndex >= 0) {
         prompt2 = attachImagesToMessage5(prompt2, userDemandMessageIndex, allCharacterOutfitImages, "\u89D2\u8272\u670D\u88C5\u53C2\u8003\u56FE\u7247");
@@ -41836,6 +37204,7 @@ async function handleCharacterDesignRequest(el) {
       generationWorldBook: triggeredContent,
       generationVariables: usedVariables
     };
+    if (!characterStore.isCurrent(library)) return;
     await handleExtractedData(extracted, metadata);
     toastr.success("\u89D2\u8272/\u670D\u88C5\u8BBE\u8BA1\u5904\u7406\u5B8C\u6210\uFF01");
   } catch (error) {
@@ -41854,6 +37223,7 @@ async function onCharDataImportRequest(requestData) {
       ...extra
     });
   };
+  if (!characterStore.isCurrent(getChatCharacters())) return emitResponse2(false, "请先打开聊天");
   try {
     if (!requestData || !requestData.mode) {
       emitResponse2(false, '\u7F3A\u5C11\u5FC5\u9700\u53C2\u6570 mode\uFF08\u53EF\u9009\u503C: "text" | "structured"\uFF09');
@@ -43775,6 +39145,7 @@ async function handleImageToVideoGen(targetEl, imgElement, button, dialogContext
   }
 }
 async function processImageLikeRequest(el, gestureId, requestType, title, llmFunction, options = {}) {
+  const library = getChatCharacters();
   const mainTimer = debugTimer(`promptReq.${requestType}`, `${title}\u6838\u5FC3\u6D41\u7A0B`);
   debugMilestone(requestType, `\u5F00\u59CB\u5904\u7406${title}\u8BF7\u6C42`);
   debugLog(`promptReq.${requestType}`, "\u8BF7\u6C42\u521D\u59CB\u5316", {
@@ -43893,6 +39264,7 @@ async function processImageLikeRequest(el, gestureId, requestType, title, llmFun
   if (!promt || promt.length === 0) {
     throw new Error(`\u672A\u80FD\u83B7\u53D6\u5230\u63D0\u793A\u8BCD\uFF0C\u8BF7\u68C0\u67E5 LLM \u8BBE\u7F6E\u4E2D"${title}"\u7684\u4E0A\u4E0B\u6587\u9884\u8BBE\u914D\u7F6E`);
   }
+  if (library !== getChatCharacters()) throw new Error("会话已切换，请在当前聊天重新发起请求");
   const characterListText = generateCharacterListText(characterTriggerText);
   const outfitEnableListText = generateOutfitEnableListText();
   const commonCharacterListText = generateCommonCharacterListText();
@@ -44006,9 +39378,9 @@ async function processImageLikeRequest(el, gestureId, requestType, title, llmFun
   }
   try {
     debugLog(requestType, "\u6536\u96C6\u89D2\u8272/\u670D\u88C5\u56FE\u7247");
-    const characterImages = await getEnabledCharacterImages(characterTriggerText);
-    const outfitImages = await getEnabledOutfitImages();
-    const commonCharacterImages = await getCommonCharacterImages();
+    const characterImages = await getEnabledCharacterImages(characterTriggerText, library);
+    const outfitImages = await getEnabledOutfitImages(library);
+    const commonCharacterImages = await getCommonCharacterImages(library);
     const allCharacterOutfitImages = [...characterImages, ...outfitImages, ...commonCharacterImages];
     debugLog(requestType, "\u89D2\u8272/\u670D\u88C5\u56FE\u7247\u6536\u96C6\u5B8C\u6210", {
       \u89D2\u8272\u56FE\u7247\u6570: characterImages.length,
@@ -44072,6 +39444,7 @@ async function processImageLikeRequest(el, gestureId, requestType, title, llmFun
     const llmTimer = debugTimer(`LLM_${requestType.toUpperCase()}`, `LLM ${title}\u8BF7\u6C42${attempt > 0 ? ` (\u7B2C${attempt}\u6B21\u91CD\u8BD5)` : ""}`);
     let llmResponse;
     try {
+      if (library !== getChatCharacters()) throw new Error("会话已切换，请在当前聊天重新发起请求");
       llmResponse = await llmFunction(promt, { timeoutMs: 6e5 });
     } catch (llmErr) {
       llmTimer.end("LLM \u8BF7\u6C42\u5F02\u5E38\u5931\u8D25");
@@ -51677,6 +47050,7 @@ async function replacepro(payload, json4) {
   return json4;
 }
 async function generateComfyUIImage({ prompt: link, width: Xwidth, height: Xheight, change, extraNegativePrompt }) {
+  const library = getChatCharacters();
   clearLog();
   let taskType = TaskType.COMFYUI_IMG;
   let taskTypeName = "ComfyUI \u666E\u901A\u751F\u56FE";
@@ -51734,10 +47108,9 @@ async function generateComfyUIImage({ prompt: link, width: Xwidth, height: Xheig
     Xheight = _comfyChangeSize.height;
   }
   change = _comfyChangeSize.text;
-  link = processCharacterPrompt(link);
-  link = await stripChineseAnnotations(link);
-  change = processCharacterPrompt(change);
-  change = await stripChineseAnnotations(change);
+  const expanded = await expandGenerationPrompts(link, change, library);
+  link = expanded.link;
+  change = expanded.change;
   addLog(`\u5F00\u59CB ComfyUI \u751F\u56FE\u6D41\u7A0B\u3002\u5BA2\u6237\u7AEF\u4E3A${extension_settings51[extensionName].client}`);
   addLog(`\u8BF7\u6C42\u5C3A\u5BF8: \u5BBD\u5EA6 - ${Xwidth || "\u9ED8\u8BA4"}, \u9AD8\u5EA6 - ${Xheight || "\u9ED8\u8BA4"}`);
   const url = extension_settings51[extensionName].comfyuiUrl.trim();
@@ -51853,13 +47226,9 @@ async function generateComfyUIImage({ prompt: link, width: Xwidth, height: Xheig
   console.log("prompt", prompt2);
   addLog(`\u6B63\u9762\u63D0\u793A\u8BCD: ${prompt2} `);
   let negative_prompt = await fumian(_comfyui_preset.negativePrompt, _comfyui_settings.UCP_comfyui);
-  if (!Divide_roles && window.collectedCharacterNegatives) {
-    const characterNegatives = window.collectedCharacterNegatives.trim();
-    if (characterNegatives) {
-      negative_prompt = negative_prompt ? `${negative_prompt}, ${characterNegatives} ` : characterNegatives;
-      addLog(`[\u89D2\u8272\u8D1F\u9762] \u6DFB\u52A0\u89D2\u8272\u8D1F\u9762\u63D0\u793A\u8BCD: ${characterNegatives} `);
-      console.log("[ComfyUI] \u5408\u5E76\u89D2\u8272\u8D1F\u9762\u63D0\u793A\u8BCD:", characterNegatives);
-    }
+  if (!Divide_roles && expanded.negatives) {
+    negative_prompt = [negative_prompt, expanded.negatives].filter(Boolean).join(", ");
+    addLog(`[角色负面] 添加角色负面提示词 ${expanded.negatives}`);
   }
   if (extraNegativePrompt && extraNegativePrompt.trim()) {
     const trimmedExtra = extraNegativePrompt.trim();
@@ -52601,6 +47970,7 @@ async function readOpenAIResponse(response) {
   };
 }
 async function generateBananaImage({ prompt: prompt2, width, height, change, retouchPrompt, retouchImage, videoPrompt, videoImage }) {
+  const library = getChatCharacters();
   clearLog();
   const taskId = taskQueue.addTask({
     name: (prompt2 || "").substring(0, 30) + (prompt2 && prompt2.length > 30 ? "..." : ""),
@@ -52774,10 +48144,9 @@ async function generateBananaImage({ prompt: prompt2, width, height, change, ret
     }
     change = change.replace(sizeRegex, "");
   }
-  prompt2 = processCharacterPrompt(prompt2);
-  prompt2 = await stripChineseAnnotations(prompt2);
-  change = processCharacterPrompt(change);
-  change = await stripChineseAnnotations(change);
+  const expanded = await expandGenerationPrompts(prompt2, change, library);
+  prompt2 = expanded.link;
+  change = expanded.change;
   addLog(`\u5F00\u59CB Banana\u751F\u56FE\u6D41\u7A0B\u3002\u5BA2\u6237\u7AEF\u4E3A${extension_settings52[extensionName].client}`);
   addLog(`\u8BF7\u6C42\u5C3A\u5BF8: \u5BBD\u5EA6 - ${width || "\u9ED8\u8BA4"}, \u9AD8\u5EA6 - ${height || "\u9ED8\u8BA4"}`);
   prompt2 = change && change.trim() !== "" ? change : prompt2;
@@ -52856,7 +48225,7 @@ async function generateBananaImage({ prompt: prompt2, width, height, change, ret
       addLog(`[Banana] Grok prompt (\u6587\u751F\u56FE): ${grokFinalPrompt}`);
     }
     _banana_gen_params = _bananaSnapshot(activePresetId, grokFinalPrompt);
-    const bananaCharacterPresets = extension_settings52[extensionName].bananaCharacterPresets || {};
+    const bananaCharacterPresets = library.bananaCharacterPresets || {};
     const refImages = await collectBananaReferenceImages({
       retouchImage: isEditMode ? retouchImage : null,
       finalPrompt: grokFinalPrompt,
@@ -53075,7 +48444,7 @@ async function generateBananaImage({ prompt: prompt2, width, height, change, ret
       history.push({ role: "assistant", content: turnModelContent });
     }
     if (!change.includes("{\u4FEE\u56FE}") && !change.includes("{\u89C6\u9891}")) {
-      const bananaCharacterPresets = extension_settings52[extensionName].bananaCharacterPresets || {};
+      const bananaCharacterPresets = library.bananaCharacterPresets || {};
       for (const presetName in bananaCharacterPresets) {
         const charPreset = bananaCharacterPresets[presetName];
         const triggers = (charPreset.triggers || "").split("|").filter((t) => t.trim() !== "");
@@ -53768,6 +49137,7 @@ function extractNodeInfoListFromWorkflow(rawJson, promptObj) {
   return nodeInfoList;
 }
 async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xheight, change, extraNegativePrompt }) {
+  const library = getChatCharacters();
   clearLog();
   let taskType = TaskType.RUNNINGHUB_IMG;
   let taskTypeName = "RunningHub \u666E\u901A\u751F\u56FE";
@@ -53811,10 +49181,9 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
     Xheight = _rhChangeSize.height;
   }
   change_ = _rhChangeSize.text;
-  link = processCharacterPrompt(link);
-  link = await stripChineseAnnotations(link);
-  change_ = processCharacterPrompt(change_);
-  change_ = await stripChineseAnnotations(change_);
+  const expanded = await expandGenerationPrompts(link, change_, library);
+  link = expanded.link;
+  change_ = expanded.change;
   const settings3 = extension_settings53[extensionName];
   const rawApiKey = settings3.runninghub_apiKey;
   let workflowCategoryName = "\u4E3B\u5DE5\u4F5C\u6D41";
@@ -53914,12 +49283,9 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
     insertions
   );
   let negative_prompt = await fumian(_rh_preset.negativePrompt, _rh_settings.UCP_runninghub);
-  if (!Divide_roles && window.collectedCharacterNegatives) {
-    const characterNegatives = window.collectedCharacterNegatives.trim();
-    if (characterNegatives) {
-      negative_prompt = negative_prompt ? `${negative_prompt}, ${characterNegatives}` : characterNegatives;
-      addLog(`[\u89D2\u8272\u8D1F\u9762] \u6DFB\u52A0\u89D2\u8272\u8D1F\u9762\u63D0\u793A\u8BCD: ${characterNegatives}`);
-    }
+  if (!Divide_roles && expanded.negatives) {
+    negative_prompt = [negative_prompt, expanded.negatives].filter(Boolean).join(", ");
+    addLog(`[角色负面] 添加角色负面提示词 ${expanded.negatives}`);
   }
   if (extraNegativePrompt && extraNegativePrompt.trim()) {
     const trimmedExtra = extraNegativePrompt.trim();
@@ -66660,6 +62026,7 @@ function uint8ArrayToBase642(uint8Array) {
   return btoa(binary);
 }
 async function generateNovelAIImage({ prompt: link, width: Xwidth, height: Xheight, change, extraNegativePrompt }) {
+  const library = getChatCharacters();
   clearLog();
   const taskId = taskQueue.addTask({
     name: (link || "").substring(0, 30) + (link && link.length > 30 ? "..." : ""),
@@ -66711,12 +62078,9 @@ async function generateNovelAIImage({ prompt: link, width: Xwidth, height: Xheig
     Xheight = _naiChangeSize.height;
   }
   change = _naiChangeSize.text;
-  link = processCharacterPrompt(link);
-  change = processCharacterPrompt(change);
-  console.log("11111122" + JSON.stringify(link));
-  link = await stripChineseAnnotations(link);
-  change = await stripChineseAnnotations(change);
-  console.log("\u6B63\u5728\u5904\u7406\u4E2D\u6587\u6CE8\u91CA\u5B8C\u6210...", link);
+  const expanded = await expandGenerationPrompts(link, change, library);
+  link = expanded.link;
+  change = expanded.change;
   if (extension_settings66[extensionName].novelaiApi == "000000") {
     addLog("\u8BF7\u586B\u5199 NovelAI API Key");
     toastr.error("\u8BF7\u586B\u5199 NovelAI API Key");
@@ -66879,13 +62243,9 @@ async function generateNovelAIImage({ prompt: link, width: Xwidth, height: Xheig
     }
   }
   let negative_prompt = await fumian(_nai_preset.negativePrompt, UCP_novelai);
-  if (!Divide_roles && window.collectedCharacterNegatives) {
-    const characterNegatives = window.collectedCharacterNegatives.trim();
-    if (characterNegatives) {
-      negative_prompt = negative_prompt ? `${negative_prompt}, ${characterNegatives}` : characterNegatives;
-      addLog(`[\u89D2\u8272\u8D1F\u9762] \u6DFB\u52A0\u89D2\u8272\u8D1F\u9762\u63D0\u793A\u8BCD: ${characterNegatives}`);
-      console.log("[NovelAI] \u5408\u5E76\u89D2\u8272\u8D1F\u9762\u63D0\u793A\u8BCD:", characterNegatives);
-    }
+  if (!Divide_roles && expanded.negatives) {
+    negative_prompt = [negative_prompt, expanded.negatives].filter(Boolean).join(", ");
+    addLog(`[角色负面] 添加角色负面提示词 ${expanded.negatives}`);
   }
   if (extraNegativePrompt && extraNegativePrompt.trim()) {
     const trimmedExtra = extraNegativePrompt.trim();
@@ -70335,6 +65695,15 @@ __export(send_data_exports, {
 
 
 
+function syncPluginFlag() {
+  const ctx = getContext18();
+  if (!ctx.chatId || !ctx.chat?.length || !ctx.chatMetadata) return;
+  const vars = ctx.chatMetadata.variables ??= {};
+  const enabled = extension_settings91[extensionName].scriptEnabled;
+  if (vars.zhihuiji === enabled) return;
+  vars.zhihuiji = enabled;
+  ctx.saveMetadataDebounced();
+}
 function getWorldBookConfig() {
   const settings3 = extension_settings91[extensionName];
   if (!settings3.worldBookConfig) {
@@ -71181,17 +66550,7 @@ function initSendData(settingsModal) {
   settingsModal.find("#ch-send-data-refresh-worlds").off("click").on("click", handleRefreshWorlds);
   settingsModal.find("#ch-send-data-test-trigger").off("click").on("click", handleTestTrigger);
   eventSource37.on(event_types5.GENERATION_STARTED, loadAndRenderWorlds);
-  const intervalId = setInterval(async () => {
-    let conet = getContext18();
-    const settings3 = extension_settings91[extensionName];
-    if (conet && conet.chatId && conet.chat && conet.chat.length > 0) {
-      if (!conet.chatMetadata) conet.chatMetadata = {};
-      if (!conet.chatMetadata.variables) conet.chatMetadata.variables = {};
-      conet.chatMetadata.variables.zhihuiji = settings3.scriptEnabled;
-      await saveMetadata();
-      clearInterval(intervalId);
-    }
-  }, 2e3);
+  syncPluginFlag();
   eventSource37.on(event_types5.CHAT_CHANGED, async () => {
     try {
       currentCharWorldName = await getcharWorld();
@@ -71203,52 +66562,7 @@ function initSendData(settingsModal) {
     } catch (e) {
       console.error("[send_data] \u540C\u6B65\u89D2\u8272\u4E16\u754C\u4E66\u5931\u8D25:", e);
     }
-    let conet = getContext18();
-    const settings3 = extension_settings91[extensionName];
-    if (conet && conet.chatId && conet.chat && conet.chat.length > 0) {
-      if (!conet.chatMetadata) conet.chatMetadata = {};
-      if (!conet.chatMetadata.variables) conet.chatMetadata.variables = {};
-      conet.chatMetadata.variables.zhihuiji = settings3.scriptEnabled;
-      console.log("1231", conet);
-      if (conet.name2 && settings3.characterEnablePresets) {
-        let matchedPresets = [];
-        for (const presetName in settings3.characterEnablePresets) {
-          const preset = settings3.characterEnablePresets[presetName];
-          if (preset.bindCharacterCard === conet.name2) {
-            matchedPresets.push({ name: presetName, preset });
-          }
-        }
-        let matchedPresetId = null;
-        if (matchedPresets.length > 0) {
-          if (matchedPresets.length === 1) {
-            matchedPresetId = matchedPresets[0].name;
-          } else {
-            let chatMatched = matchedPresets.find((p) => p.preset.bindChatId === conet.chatId);
-            if (chatMatched) {
-              matchedPresetId = chatMatched.name;
-            } else {
-              let currentBelongs = matchedPresets.find((p) => p.name === settings3.characterEnablePresetId);
-              if (currentBelongs) {
-                matchedPresetId = null;
-              } else {
-                let randomIndex = Math.floor(Math.random() * matchedPresets.length);
-                matchedPresetId = matchedPresets[randomIndex].name;
-              }
-            }
-          }
-        }
-        if (matchedPresetId && settings3.characterEnablePresetId !== matchedPresetId) {
-          settings3.characterEnablePresetId = matchedPresetId;
-          toastr.success(`\u5DF2\u81EA\u52A8\u5207\u6362\u89D2\u8272\u542F\u7528\u9884\u8BBE\u81F3\uFF1A${matchedPresetId}`);
-          const select = document.getElementById("character_enable_preset_id");
-          if (select) {
-            select.value = matchedPresetId;
-            $(select).trigger("change");
-          }
-        }
-      }
-      await saveMetadata();
-    }
+    syncPluginFlag();
   });
 }
 async function handleTestTrigger() {
@@ -78629,13 +73943,7 @@ var init_bananaSettingsModule = __esm({
 \u8BBE\u7F6E\u89C6\u9891\u9884\u8BBE\uFF1A
 <SystemQuery>{"type": "write", "path": "banana.videoPresetId", "value": "\u9884\u8BBE\u540D\u79F0"}</SystemQuery>
 
-\u25A0 \u89D2\u8272\u9884\u8BBE\u914D\u7F6E
-
-\u67E5\u770B\u5F53\u524D\u89D2\u8272\u9884\u8BBE\uFF1A
-<SystemQuery>{"type": "read", "path": "bananaCharacterPresetId"}</SystemQuery>
-
-\u5207\u6362\u89D2\u8272\u9884\u8BBE\uFF1A
-<SystemQuery>{"type": "write", "path": "bananaCharacterPresetId", "value": "\u89D2\u8272\u540D\u79F0"}</SystemQuery>
+角色预设跟随当前聊天。请在角色管理的「更多 → Banana 角色」中编辑。
 `.trim(),
       knowledge: `
 \u3010Banana/Grok \u9875\u9762\u529F\u80FD\u8BF4\u660E\u3011
@@ -78657,7 +73965,7 @@ var init_bananaSettingsModule = __esm({
 - \u5BF9\u8BDD\u9884\u8BBE\u5305\u542B\u591A\u8F6E\u5BF9\u8BDD\u5386\u53F2\u548C\u56FA\u5B9A\u63D0\u793A\u8BCD\uFF0C\u7528\u4E8E\u5F15\u5BFC\u6A21\u578B\u751F\u6210\u7279\u5B9A\u98CE\u683C\u7684\u56FE\u50CF
 
 \u25A0 \u89D2\u8272\u9884\u8BBE\u533A\u57DF
-- bananaCharacterPresetId\uFF1A\u5F53\u524D\u9009\u4E2D\u7684\u89D2\u8272\u9884\u8BBE
+- 当前会话的角色预设保存在聊天中。
 - \u89D2\u8272\u9884\u8BBE\u5305\u542B\u89E6\u53D1\u8BCD\u548C\u53C2\u8003\u5BF9\u8BDD\uFF0C\u5F53\u63D0\u793A\u8BCD\u4E2D\u5305\u542B\u89E6\u53D1\u8BCD\u65F6\u81EA\u52A8\u5E94\u7528
 
 \u25A0 \u91CD\u8981\u6982\u5FF5\u8BF4\u660E
@@ -83776,8 +79084,6 @@ var init_configDescriptions = __esm({
       llm_profiles: "LLM \u63A5\u53E3\u914D\u7F6E\u96C6\u5408\uFF0C\u5305\u542B\u591A\u4E2A API \u7AEF\u70B9/\u5BC6\u94A5\u914D\u7F6E",
       // Banana / grok 配置
       banana: "Banana/grok \u56FE\u50CF\u751F\u6210\u7684\u5B8C\u6574\u914D\u7F6E\u5BF9\u8C61\uFF0C\u5305\u542B apiKey\u3001apiUrl\u3001model\u3001videoModel\u3001aspectRatio\u3001\u5BF9\u8BDD\u9884\u8BBE\u7B49",
-      bananaCharacterPresets: "Banana \u89D2\u8272\u9884\u8BBE\u96C6\u5408\uFF0C\u6BCF\u4E2A\u9884\u8BBE\u5305\u542B\u89E6\u53D1\u8BCD\u548C\u53C2\u8003\u5BF9\u8BDD",
-      bananaCharacterPresetId: "\u5F53\u524D\u9009\u7528\u7684 Banana \u89D2\u8272\u9884\u8BBE ID",
       // 配置档案系统
       novelai_profiles: "NovelAI \u914D\u7F6E\u6863\u6848\u96C6\u5408\uFF0C\u6BCF\u4E2A\u6863\u6848\u5305\u542B\u5B8C\u6574\u7684 NAI \u53C2\u6570\uFF08API Key\u3001\u6A21\u578B\u3001\u91C7\u6837\u5668\u3001Vibe\u7B49\uFF09",
       novelai_profile_id: "\u5F53\u524D\u9009\u7528\u7684 NovelAI \u914D\u7F6E\u6863\u6848 ID",
@@ -83803,8 +79109,6 @@ var init_configDescriptions = __esm({
       worldBookList_id: "\u5F53\u524D\u9009\u7528\u7684\u4E16\u754C\u8BBE\u5B9A\u4E66\u6761\u76EE ID",
       regexTestMode: "\u6B63\u5219\u6D4B\u8BD5\u6A21\u5F0F\u662F\u5426\u5F00\u542F (\u5E03\u5C14\u503C)",
       // 角色AI 与 服装AI
-      characterAI: "\u89D2\u8272 AI \u914D\u7F6E\u5BF9\u8C61\uFF0C\u5305\u542B model(\u6A21\u578B)\u3001temperature(\u6E29\u5EA6)\u3001systemPrompt(\u7CFB\u7EDF\u63D0\u793A\u8BCD)\u3001lastPrompt(\u4E0A\u6B21\u63D0\u793A\u8BCD)",
-      outfitAI: "\u670D\u88C5 AI \u914D\u7F6E\u5BF9\u8C61\uFF0C\u5305\u542B model(\u6A21\u578B)\u3001temperature(\u6E29\u5EA6)\u3001systemPrompt(\u7CFB\u7EDF\u63D0\u793A\u8BCD)\u3001lastPrompt(\u4E0A\u6B21\u63D0\u793A\u8BCD)",
       // 其他杂项
       lastTab: "\u8BB0\u4F4F\u4E0A\u6B21\u6253\u5F00\u7684\u8BBE\u7F6E\u6807\u7B7E\u9875\u540D\u79F0"
     };
@@ -83893,9 +79197,6 @@ async function refreshAffectedUI(changedSettings) {
     if (changedSettings.vibePresets || changedSettings.vibePresetId) {
       refreshVibePresetSelector(settings3);
     }
-    if (changedSettings.bananaCharacterPresets || changedSettings.bananaCharacterPresetId) {
-      refreshBananaCharacterPresetSelector(settings3);
-    }
     if (changedSettings.novelai_profiles || changedSettings.novelai_profile_id) {
       refreshNovelaiProfileSelector(settings3);
     }
@@ -83925,21 +79226,6 @@ async function refreshAffectedUI(changedSettings) {
     }
     if (changedSettings.comfyuiCache) {
       await refreshComfyuiCacheSelectors(settings3);
-    }
-    if (changedSettings.characterPresets || changedSettings.character_preset_id) {
-      refreshCharacterPresetSelectors(settings3);
-    }
-    if (changedSettings.outfitPresets || changedSettings.outfit_preset_id) {
-      refreshOutfitPresetSelectors(settings3);
-    }
-    if (changedSettings.characterEnablePresets || changedSettings.character_enable_preset_id) {
-      refreshCharacterEnablePresetSelector(settings3);
-    }
-    if (changedSettings.outfitEnablePresets || changedSettings.outfit_enable_preset_id) {
-      refreshOutfitEnablePresetSelector(settings3);
-    }
-    if (changedSettings.characterCommonPresets || changedSettings.character_common_preset_id) {
-      refreshCharacterCommonPresetSelector(settings3);
     }
     if (changedSettings.banana?.conversationPresets || changedSettings.banana?.conversationPresetId) {
       refreshBananaConversationPresetSelector(settings3);
@@ -84267,24 +79553,6 @@ function refreshVibePresetSelector(settings3) {
   }
   console.log("[AI Config Helper] Vibe \u9884\u8BBE\u9009\u62E9\u5668\u5DF2\u5237\u65B0");
 }
-function refreshBananaCharacterPresetSelector(settings3) {
-  if (!settings3.bananaCharacterPresets) return;
-  const select = document.getElementById("bananaCharacterPresetId");
-  if (!select) return;
-  const currentValue = select.value;
-  select.innerHTML = "";
-  for (const presetName in settings3.bananaCharacterPresets) {
-    const option = new Option(presetName, presetName);
-    option.title = presetName;
-    select.add(option);
-  }
-  if (settings3.bananaCharacterPresets[currentValue]) {
-    select.value = currentValue;
-  } else if (settings3.bananaCharacterPresetId && settings3.bananaCharacterPresets[settings3.bananaCharacterPresetId]) {
-    select.value = settings3.bananaCharacterPresetId;
-  }
-  console.log("[AI Config Helper] Banana \u89D2\u8272\u9884\u8BBE\u9009\u62E9\u5668\u5DF2\u5237\u65B0");
-}
 function refreshNovelaiProfileSelector(settings3) {
   if (!settings3.novelai_profiles) return;
   const select = document.getElementById("novelai_profile_id");
@@ -84582,85 +79850,6 @@ async function refreshComfyuiCacheSelectors(settings3) {
     }
   }
   console.log("[AI Config Helper] ComfyUI \u7F13\u5B58\u9009\u62E9\u5668\u5DF2\u5237\u65B0");
-}
-function refreshCharacterPresetSelectors(settings3) {
-  if (!settings3.characterPresets) return;
-  const select = document.getElementById("character_preset_id");
-  if (select) {
-    const currentValue = select.value;
-    select.innerHTML = "";
-    for (const name in settings3.characterPresets) {
-      select.add(new Option(name, name));
-    }
-    if (settings3.characterPresets[currentValue]) {
-      select.value = currentValue;
-    } else if (settings3.character_preset_id && settings3.characterPresets[settings3.character_preset_id]) {
-      select.value = settings3.character_preset_id;
-    }
-  }
-  console.log("[AI Config Helper] \u89D2\u8272\u9884\u8BBE\u9009\u62E9\u5668\u5DF2\u5237\u65B0");
-}
-function refreshOutfitPresetSelectors(settings3) {
-  if (!settings3.outfitPresets) return;
-  const select = document.getElementById("outfit_preset_id");
-  if (select) {
-    const currentValue = select.value;
-    select.innerHTML = "";
-    for (const name in settings3.outfitPresets) {
-      select.add(new Option(name, name));
-    }
-    if (settings3.outfitPresets[currentValue]) {
-      select.value = currentValue;
-    } else if (settings3.outfit_preset_id && settings3.outfitPresets[settings3.outfit_preset_id]) {
-      select.value = settings3.outfit_preset_id;
-    }
-  }
-  console.log("[AI Config Helper] \u670D\u88C5\u9884\u8BBE\u9009\u62E9\u5668\u5DF2\u5237\u65B0");
-}
-function refreshCharacterEnablePresetSelector(settings3) {
-  if (!settings3.characterEnablePresets) return;
-  const select = document.getElementById("character_enable_preset_id");
-  if (select) {
-    const currentValue = select.value;
-    select.innerHTML = "";
-    for (const name in settings3.characterEnablePresets) select.add(new Option(name, name));
-    if (settings3.characterEnablePresets[currentValue]) {
-      select.value = currentValue;
-    } else if (settings3.character_enable_preset_id && settings3.characterEnablePresets[settings3.character_enable_preset_id]) {
-      select.value = settings3.character_enable_preset_id;
-    }
-  }
-  console.log("[AI Config Helper] \u89D2\u8272\u542F\u7528\u9884\u8BBE\u9009\u62E9\u5668\u5DF2\u5237\u65B0");
-}
-function refreshOutfitEnablePresetSelector(settings3) {
-  if (!settings3.outfitEnablePresets) return;
-  const select = document.getElementById("outfit_enable_preset_id");
-  if (select) {
-    const currentValue = select.value;
-    select.innerHTML = "";
-    for (const name in settings3.outfitEnablePresets) select.add(new Option(name, name));
-    if (settings3.outfitEnablePresets[currentValue]) {
-      select.value = currentValue;
-    } else if (settings3.outfit_enable_preset_id && settings3.outfitEnablePresets[settings3.outfit_enable_preset_id]) {
-      select.value = settings3.outfit_enable_preset_id;
-    }
-  }
-  console.log("[AI Config Helper] \u670D\u88C5\u542F\u7528\u9884\u8BBE\u9009\u62E9\u5668\u5DF2\u5237\u65B0");
-}
-function refreshCharacterCommonPresetSelector(settings3) {
-  if (!settings3.characterCommonPresets) return;
-  const select = document.getElementById("character_common_preset_id");
-  if (select) {
-    const currentValue = select.value;
-    select.innerHTML = "";
-    for (const name in settings3.characterCommonPresets) select.add(new Option(name, name));
-    if (settings3.characterCommonPresets[currentValue]) {
-      select.value = currentValue;
-    } else if (settings3.character_common_preset_id && settings3.characterCommonPresets[settings3.character_common_preset_id]) {
-      select.value = settings3.character_common_preset_id;
-    }
-  }
-  console.log("[AI Config Helper] \u901A\u7528\u89D2\u8272\u9884\u8BBE\u9009\u62E9\u5668\u5DF2\u5237\u65B0");
 }
 function refreshBananaConversationPresetSelector(settings3) {
   if (!settings3.banana?.conversationPresets) return;
@@ -85192,7 +80381,6 @@ function writeConfigPath(dotPath, newValue) {
       "themes",
       "fabThemes",
       "worldBookList",
-      "bananaCharacterPresets",
       "novelai_profiles",
       "comfyui_profiles",
       "jiuguanStorage",
@@ -93445,6 +88633,7 @@ function getDirectHeaders2(contentType = null, auth = null) {
 }
 var currentTaskId4 = null;
 async function generateSDImage({ prompt: link, width: Xwidth, height: Xheight, change, extraNegativePrompt }) {
+  const library = getChatCharacters();
   clearLog();
   const taskId = taskQueue.addTask({
     name: (link || "").substring(0, 30) + (link && link.length > 30 ? "..." : ""),
@@ -93478,10 +88667,9 @@ async function generateSDImage({ prompt: link, width: Xwidth, height: Xheight, c
     Xheight = _sdChangeSize.height;
   }
   change = _sdChangeSize.text;
-  link = processCharacterPrompt(link);
-  change = processCharacterPrompt(change);
-  link = await stripChineseAnnotations(link);
-  change = await stripChineseAnnotations(change);
+  const expanded = await expandGenerationPrompts(link, change, library);
+  link = expanded.link;
+  change = expanded.change;
   const url = extension_settings60[extensionName].sdUrl.trim();
   const extension_settingss = extension_settings60[extensionName];
   addLog(`\u6B63\u5728\u901A\u8FC7sdwebui\u751F\u6210\u56FE\u7247...\u5BA2\u6237\u7AEF\u4E3A${extension_settingss.client},\u6A21\u578B\u4E3A${extension_settingss.sd_cchatu_8_model}`);
@@ -93551,13 +88739,9 @@ async function generateSDImage({ prompt: link, width: Xwidth, height: Xheight, c
     insertions
   );
   let negative_prompt = await fumian(_sd_preset.negativePrompt, _sd_settings.UCP_sd);
-  if (!Divide_roles && window.collectedCharacterNegatives) {
-    const characterNegatives = window.collectedCharacterNegatives.trim();
-    if (characterNegatives) {
-      negative_prompt = negative_prompt ? `${negative_prompt}, ${characterNegatives}` : characterNegatives;
-      addLog(`[\u89D2\u8272\u8D1F\u9762] \u6DFB\u52A0\u89D2\u8272\u8D1F\u9762\u63D0\u793A\u8BCD: ${characterNegatives}`);
-      console.log("[SD] \u5408\u5E76\u89D2\u8272\u8D1F\u9762\u63D0\u793A\u8BCD:", characterNegatives);
-    }
+  if (!Divide_roles && expanded.negatives) {
+    negative_prompt = [negative_prompt, expanded.negatives].filter(Boolean).join(", ");
+    addLog(`[角色负面] 添加角色负面提示词 ${expanded.negatives}`);
   }
   if (extraNegativePrompt && extraNegativePrompt.trim()) {
     const trimmedExtra = extraNegativePrompt.trim();
@@ -94015,39 +89199,6 @@ function collectActiveConfigReferences(settings3) {
     }
     refDetails.get(trimmed).push(reason);
   };
-  const charPresets = settings3.characterPresets || {};
-  for (const [name, preset] of Object.entries(charPresets)) {
-    if (!preset) continue;
-    if (Array.isArray(preset.photoMedia)) {
-      preset.photoMedia.forEach((m, idx) => m?.id && addRef(m.id, `\u89D2\u8272\u9884\u8BBE\u300C${name}\u300D\u7B2C${idx + 1}\u5F20\u7167\u7247`));
-    }
-    if (preset.selectedPhotoId) addRef(preset.selectedPhotoId, `\u89D2\u8272\u9884\u8BBE\u300C${name}\u300D\u5F53\u524D\u7167\u7247`);
-    if (preset.avatarId) addRef(preset.avatarId, `\u89D2\u8272\u9884\u8BBE\u300C${name}\u300D\u5934\u50CF`);
-    if (Array.isArray(preset.audioMedia)) {
-      preset.audioMedia.forEach((m, idx) => m?.id && addRef(m.id, `\u89D2\u8272\u9884\u8BBE\u300C${name}\u300D\u97F3\u9891${idx + 1}`));
-    }
-    if (preset.selectedAudioId) addRef(preset.selectedAudioId, `\u89D2\u8272\u9884\u8BBE\u300C${name}\u300D\u5F53\u524D\u97F3\u9891`);
-  }
-  const outfitPresets = settings3.outfitPresets || {};
-  for (const [name, preset] of Object.entries(outfitPresets)) {
-    if (!preset) continue;
-    if (Array.isArray(preset.photoMedia)) {
-      preset.photoMedia.forEach((m, idx) => m?.id && addRef(m.id, `\u670D\u88C5\u9884\u8BBE\u300C${name}\u300D\u7B2C${idx + 1}\u5F20\u7167\u7247`));
-    }
-    if (preset.selectedPhotoId) addRef(preset.selectedPhotoId, `\u670D\u88C5\u9884\u8BBE\u300C${name}\u300D\u5F53\u524D\u7167\u7247`);
-    if (preset.imageId) addRef(preset.imageId, `\u670D\u88C5\u9884\u8BBE\u300C${name}\u300D\u56FE\u7247`);
-  }
-  const bananaPresets = settings3.bananaCharacterPresets || {};
-  for (const [name, preset] of Object.entries(bananaPresets)) {
-    if (!preset) continue;
-    if (Array.isArray(preset.photoMedia)) {
-      preset.photoMedia.forEach((m, idx) => m?.id && addRef(m.id, `\u9999\u8549\u89D2\u8272\u300C${name}\u300D\u7167\u7247`));
-    }
-    if (preset.selectedPhotoId) addRef(preset.selectedPhotoId, `\u9999\u8549\u89D2\u8272\u300C${name}\u300D\u5F53\u524D\u7167\u7247`);
-    if (preset.avatarId) addRef(preset.avatarId, `\u9999\u8549\u89D2\u8272\u300C${name}\u300D\u5934\u50CF`);
-    if (preset.conversation?.user?.imageId) addRef(preset.conversation.user.imageId, `\u9999\u8549\u89D2\u8272\u300C${name}\u300D\u5BF9\u8BDD\u7528\u6237\u56FE`);
-    if (preset.conversation?.model?.imageId) addRef(preset.conversation.model.imageId, `\u9999\u8549\u89D2\u8272\u300C${name}\u300D\u5BF9\u8BDD\u6A21\u578B\u56FE`);
-  }
   const vibePresets = settings3.vibePresets || {};
   for (const [name, preset] of Object.entries(vibePresets)) {
     if (!preset) continue;
@@ -94214,7 +89365,7 @@ async function diagnoseConfigStorage(options = {}) {
     const unreferencedImages = [];
     const seenUnrefKeys = /* @__PURE__ */ new Set();
     for (const key of registryKeys) {
-      if ((key.startsWith("cfgimg_") || key.startsWith("cfgfile_")) && !activeRefs.activeIds.has(key)) {
+      if ((key.startsWith("cfgimg_") || key.startsWith("cfgfile_")) && !isCharacterMedia(key) && !activeRefs.activeIds.has(key)) {
         const p = registry[key]?.path;
         const fileName = p ? baseName(p) : "";
         unreferencedImages.push({
@@ -94231,7 +89382,7 @@ async function diagnoseConfigStorage(options = {}) {
     }
     for (const dbId of dbIds) {
       if (typeof dbId === "string" && (dbId.startsWith("cfgimg_") || dbId.startsWith("cfgfile_"))) {
-        if (!activeRefs.activeIds.has(dbId) && !seenUnrefKeys.has(dbId)) {
+        if (!isCharacterMedia(dbId) && !activeRefs.activeIds.has(dbId) && !seenUnrefKeys.has(dbId)) {
           unreferencedImages.push({
             key: dbId,
             id: dbId,
@@ -98361,7 +93512,7 @@ function openPromptTriggerEditor() {
       promptTriggersEnabled: "true",
       promptTriggerProfiles: JSON.parse(JSON.stringify(settings3.promptTriggerProfiles || {}))
     };
-    const prevCharNegatives = window.collectedCharacterNegatives;
+    const previewNegatives = [];
     btnRunSandbox.disabled = true;
     try {
       let promptText = rawInput.trim();
@@ -98376,10 +93527,10 @@ function openPromptTriggerEditor() {
       const usePromptSize = sizeResult.matched && String(settings3.aiAutonomousResolution) !== "false";
       const detectedSize = usePromptSize ? `${sizeResult.width}x${sizeResult.height}` : "";
       promptText = sizeResult.text;
-      promptText = processCharacterPrompt(promptText);
+      promptText = processCharacterPrompt(promptText, getChatCharacters(), previewNegatives);
       promptText = await stripChineseAnnotations(promptText);
       promptText = promptText.replace(/^[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
-      const charNegatives = (window.collectedCharacterNegatives || "").trim();
+      const charNegatives = previewNegatives.join(", ");
       const res = resolvePromptTriggers(promptText, basePresetId, {
         settings: simSettings,
         previewStable: false,
@@ -98511,7 +93662,6 @@ function openPromptTriggerEditor() {
     } catch (err) {
       sandboxResult.value = `\u6D4B\u8BD5\u6267\u884C\u5F02\u5E38\uFF1A${err?.message || err}`;
     } finally {
-      window.collectedCharacterNegatives = prevCharNegatives;
       btnRunSandbox.disabled = false;
     }
   };
@@ -98641,6 +93791,9 @@ var typeTexts = {
 function renderTaskList(tasks) {
   const container = document.getElementById("ch-task-list");
   if (!container) return;
+  const hasActive = tasks.some(item => item.status === TaskStatus.QUEUED || item.status === TaskStatus.RUNNING);
+  document.getElementById("ch-cancel-all-tasks").disabled = !hasActive;
+  document.getElementById("ch-clear-completed").disabled = !tasks.some(item => item.completedAt);
   if (tasks.length === 0) {
     container.innerHTML = '<div class="st-chatu8-task-empty">\u6682\u65E0\u4EFB\u52A1</div>';
     return;
@@ -99851,15 +95004,7 @@ function updateVersionInfo() {
     versionDisplay.textContent = `v${window.chatu8LocalVersion}`;
   }
   const updateIndicator = document.getElementById("ch-update-indicator");
-  const titleUpdateNotification = document.getElementById("ch-title-update-notification");
-  if (window.chatu8UpdateAvailable) {
-    if (updateIndicator) {
-      updateIndicator.style.display = "inline";
-    }
-    if (titleUpdateNotification) {
-      titleUpdateNotification.style.display = "inline";
-    }
-  }
+  if (updateIndicator) updateIndicator.style.display = window.chatu8UpdateAvailable ? "inline" : "none";
 }
 async function initUpdateCheck(settingsModal, check_update_func) {
   settingsModal.find("#ch-check-update").on("click", async function() {
@@ -99876,15 +95021,6 @@ async function initUpdateCheck(settingsModal, check_update_func) {
       btn.prop("disabled", false).text("\u68C0\u67E5\u66F4\u65B0");
     }
   });
-  const container = document.getElementById("ch-update-notes");
-  if (container) {
-    container.addEventListener("chatu8-changelog-update", (e) => {
-      const { rawText, currentVersion } = e.detail || {};
-      if (rawText) {
-        displayChangelog(rawText, currentVersion);
-      }
-    });
-  }
   await checkForUpdates();
   updateVersionInfo();
 }
@@ -101329,7 +96465,7 @@ function onRestoreDefaultSettingsClick() {
   });
 }
 function onExportSettingsClick() {
-  const settingsString = JSON.stringify(extension_settings80[extensionName], null, 4);
+  const settingsString = JSON.stringify(globalSettingsOnly(extension_settings80[extensionName]), null, 4);
   const blob = new Blob([settingsString], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -101352,7 +96488,8 @@ function onImportSettingsClick() {
       reader.onload = async (e) => {
         try {
           const importedSettings = JSON.parse(e.target.result);
-          Object.assign(extension_settings80[extensionName], importedSettings);
+          if (typeof importedSettings?.mode !== "string") throw new Error("请选择全局设置文件");
+          Object.assign(extension_settings80[extensionName], globalSettingsOnly(importedSettings));
           saveSettingsDebounced51();
           try {
             await initJiuguanStorage();
@@ -119520,20 +114657,6 @@ function initProfileControls(settingsModal) {
 // utils/ui.js
 init_aiAssistant();
 
-// utils/settings/openingVideo.js
-init_config();
-init_utils();
-init_config();
-
-
-var hasPlayedOnce = false;
-var videoContainer = null;
-var openingVideoBlobUrl = null;
-var openingEscHandler = null;
-var openingStyleEl = null;
-var codeAnimationShown = false;
-var manualPlayPromptShown = false;
-var openingLoadTimeoutId = null;
 function generateRandomCode() {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
   let code = "";
@@ -119542,581 +114665,6 @@ function generateRandomCode() {
   }
   return code;
 }
-function showCodeGenerationAnimation() {
-  const container = videoContainer;
-  if (!container) return;
-  const isMobile3 = window.innerWidth <= 768;
-  const animationContainer = document.createElement("div");
-  animationContainer.style.cssText = `
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        background: linear-gradient(135deg, rgba(135, 206, 235, 0.85) 0%, rgba(176, 224, 230, 0.85) 50%, rgba(224, 246, 255, 0.85) 100%);
-        z-index: 100002;
-        animation: fadeIn 0.5s ease-in;
-        padding: 20px;
-        box-sizing: border-box;
-    `;
-  const title = document.createElement("div");
-  title.textContent = "\u{1F3A8} \u521D\u6B21\u89C1\u9762\uFF0C\u8BA9\u6211\u4EEC\u5EFA\u7ACB\u8FDE\u63A5\u5427 \u2728";
-  title.style.cssText = `
-        font-size: ${isMobile3 ? "18px" : "24px"};
-        font-weight: bold;
-        color: #2C5F8D;
-        margin-bottom: ${isMobile3 ? "10px" : "15px"};
-        text-shadow: 0 2px 8px rgba(255, 255, 255, 0.8);
-        font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-        animation: pulse 1.5s ease-in-out infinite;
-        text-align: center;
-    `;
-  const subtitle = document.createElement("div");
-  subtitle.textContent = "\u6BCF\u4E2A\u6784\u7B51\u5E08\u90FD\u6709\u4E13\u5C5E\u7684\u667A\u7ED8\u59EC\u7F16\u53F7\u54E6~";
-  subtitle.style.cssText = `
-        font-size: ${isMobile3 ? "14px" : "16px"};
-        color: #4A90C8;
-        margin-bottom: ${isMobile3 ? "20px" : "30px"};
-        font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-        text-align: center;
-    `;
-  const codeDisplay = document.createElement("div");
-  codeDisplay.style.cssText = `
-        font-size: ${isMobile3 ? "48px" : "72px"};
-        font-weight: bold;
-        color: #4A90E2;
-        letter-spacing: ${isMobile3 ? "10px" : "15px"};
-        text-shadow: 0 0 20px rgba(74, 144, 226, 0.6),
-                     0 0 40px rgba(74, 144, 226, 0.3),
-                     0 4px 8px rgba(255, 255, 255, 0.8);
-        font-family: "Courier New", monospace;
-        margin-bottom: ${isMobile3 ? "30px" : "40px"};
-        min-width: ${isMobile3 ? "200px" : "300px"};
-        text-align: center;
-        animation: glow 1s ease-in-out infinite alternate;
-    `;
-  codeDisplay.textContent = "????";
-  const clickButton = document.createElement("button");
-  clickButton.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> \u751F\u6210\u4E13\u5C5E\u667A\u7ED8\u59EC\u7F16\u53F7';
-  clickButton.style.cssText = `
-        padding: ${isMobile3 ? "12px 30px" : "15px 40px"};
-        font-size: ${isMobile3 ? "16px" : "20px"};
-        font-weight: bold;
-        color: white;
-        background: linear-gradient(45deg, #5DADE2, #3498DB);
-        border: none;
-        border-radius: 50px;
-        cursor: pointer;
-        box-shadow: 0 8px 20px rgba(52, 152, 219, 0.4);
-        transition: all 0.3s ease;
-        font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-        animation: bounce 2s ease-in-out infinite;
-        text-align: center;
-    `;
-  clickButton.onmouseover = () => {
-    clickButton.style.transform = "scale(1.1)";
-    clickButton.style.boxShadow = "0 12px 30px rgba(52, 152, 219, 0.6)";
-  };
-  clickButton.onmouseout = () => {
-    clickButton.style.transform = "scale(1)";
-    clickButton.style.boxShadow = "0 8px 20px rgba(52, 152, 219, 0.4)";
-  };
-  clickButton.onclick = () => {
-    clickButton.disabled = true;
-    clickButton.style.opacity = "0.5";
-    clickButton.style.cursor = "not-allowed";
-    let rollCount = 0;
-    const maxRolls = 20;
-    const rollInterval = setInterval(() => {
-      codeDisplay.textContent = generateRandomCode();
-      rollCount++;
-      if (rollCount >= maxRolls) {
-        clearInterval(rollInterval);
-        const settings3 = extension_settings115[extensionName];
-        const finalCode = settings3 && settings3.chatu8_code || generateRandomCode();
-        if (settings3 && !settings3.chatu8_code) {
-          settings3.chatu8_code = finalCode;
-          saveSettingsDebounced74();
-          addLog(`[OpeningVideo] \u667A\u7ED8\u59EC\u7F16\u53F7\u515C\u5E95\u4FDD\u5B58: ${finalCode}`);
-        }
-        codeDisplay.textContent = finalCode;
-        codeDisplay.style.animation = "flash 0.5s ease-in-out 3";
-        addLog(`[OpeningVideo] \u63ED\u6653\u667A\u7ED8\u59EC\u7F16\u53F7: ${finalCode}`);
-        setTimeout(() => {
-          const confirmText = document.createElement("div");
-          confirmText.innerHTML = `
-                        <div style="font-size: ${isMobile3 ? "18px" : "24px"}; color: #2C5F8D; margin-top: 20px; animation: fadeIn 0.5s ease-in; text-align: center; font-weight: bold;">
-                            \u2728 \u4F60\u7684\u4E13\u5C5E\u667A\u7ED8\u59EC\u7F16\u53F7\u662F\uFF1A<span style="color: #4A90E2; font-weight: bold; text-shadow: 0 2px 8px rgba(74, 144, 226, 0.4);">${finalCode}</span>
-                        </div>
-                        <div style="font-size: ${isMobile3 ? "14px" : "16px"}; color: #5DADE2; margin-top: 15px; text-align: center; line-height: 1.6;">
-                            \u4ECE\u73B0\u5728\u5F00\u59CB\uFF0C\u6211\u4F1A\u966A\u4F34\u4F60\u4F7F\u7528\u8FD9\u4E2A\u63D2\u4EF6\uFF01<br>
-                            \u6709\u4EFB\u4F55\u7591\u95EE\u90FD\u53EF\u4EE5\u95EE\u6211\u54E6~ \u{1F496}
-                        </div>
-                    `;
-          animationContainer.appendChild(confirmText);
-          setTimeout(() => {
-            const confirmButton = document.createElement("button");
-            confirmButton.innerHTML = '<i class="fa-solid fa-comments"></i> \u5F00\u59CB\u4E0E\u667A\u7ED8\u59EC\u5BF9\u8BDD';
-            confirmButton.style.cssText = `
-                            margin-top: 30px;
-                            padding: ${isMobile3 ? "12px 35px" : "15px 45px"};
-                            font-size: ${isMobile3 ? "16px" : "20px"};
-                            font-weight: bold;
-                            color: white;
-                            background: linear-gradient(45deg, #5DADE2, #3498DB);
-                            border: 2px solid rgba(255, 255, 255, 0.5);
-                            border-radius: 50px;
-                            cursor: pointer;
-                            box-shadow: 0 8px 25px rgba(52, 152, 219, 0.5);
-                            transition: all 0.3s ease;
-                            font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-                            animation: fadeIn 0.5s ease-in, glow 2s ease-in-out infinite alternate;
-                        `;
-            confirmButton.onmouseover = () => {
-              confirmButton.style.transform = "scale(1.05) translateY(-2px)";
-              confirmButton.style.boxShadow = "0 12px 35px rgba(52, 152, 219, 0.7)";
-            };
-            confirmButton.onmouseout = () => {
-              confirmButton.style.transform = "scale(1) translateY(0)";
-              confirmButton.style.boxShadow = "0 8px 25px rgba(52, 152, 219, 0.5)";
-            };
-            confirmButton.onclick = () => {
-              confirmButton.style.transform = "scale(0.95)";
-              confirmButton.disabled = true;
-              confirmButton.style.opacity = "0.5";
-              confirmText.style.animation = "fadeOut 0.5s ease-out";
-              confirmButton.style.animation = "fadeOut 0.5s ease-out";
-              setTimeout(() => {
-                confirmText.remove();
-                confirmButton.remove();
-                const greetingText = document.createElement("div");
-                greetingText.innerHTML = `
-                                    <div style="font-size: ${isMobile3 ? "20px" : "28px"}; color: #2C5F8D; margin-bottom: 20px; animation: fadeIn 0.8s ease-in; text-align: center; font-weight: bold;">
-                                        \u4F60\u597D\uFF0C\u6784\u7B51\u5E08\uFF01\u{1F44B}
-                                    </div>
-                                    <div style="font-size: ${isMobile3 ? "16px" : "20px"}; color: #4A90E2; margin-bottom: 15px; animation: fadeIn 1s ease-in; text-align: center; line-height: 1.8;">
-                                        \u6211\u662F\u7F16\u53F7 <span style="color: #3498DB; font-weight: bold; letter-spacing: 2px;">${finalCode}</span> \u7684\u667A\u7ED8\u59EC<br>
-                                        \u5F88\u9AD8\u5174\u8BA4\u8BC6\u4F60\uFF01\u2728
-                                    </div>
-                                    <div style="font-size: ${isMobile3 ? "14px" : "16px"}; color: #5DADE2; margin-top: 20px; animation: fadeIn 1.2s ease-in; text-align: center; line-height: 1.8;">
-                                        \u4EE5\u540E\u4F60\u53EF\u4EE5\u901A\u8FC7\u4EE5\u4E0B\u65B9\u5F0F\u53EC\u5524\u6211\uFF1A<br>
-                                        \u{1F4CD} \u70B9\u51FB\u8BBE\u7F6E\u754C\u9762\u5DE6\u4E0A\u89D2\u7684\u5934\u50CF<br>
-                                        \u{1F4CD} \u957F\u6309\u60AC\u6D6E\u7403\uFF08\u667A\u7ED8\u59EC\u56FE\u6807\uFF09<br><br>
-                                        \u73B0\u5728\uFF0C\u8BA9\u6211\u4EEC\u5148\u914D\u7F6E\u4E00\u4E0B\u6211\u7684 API \u5427~ \u{1F496}
-                                    </div>
-                                `;
-                animationContainer.appendChild(greetingText);
-                setTimeout(() => {
-                  const startButton = document.createElement("button");
-                  startButton.innerHTML = '<i class="fa-solid fa-gear"></i> \u5F00\u59CB\u8BBE\u7F6E API';
-                  startButton.style.cssText = `
-                                        margin-top: 30px;
-                                        padding: ${isMobile3 ? "12px 35px" : "15px 45px"};
-                                        font-size: ${isMobile3 ? "16px" : "20px"};
-                                        font-weight: bold;
-                                        color: white;
-                                        background: linear-gradient(45deg, #5DADE2, #3498DB);
-                                        border: 2px solid rgba(255, 255, 255, 0.5);
-                                        border-radius: 50px;
-                                        cursor: pointer;
-                                        box-shadow: 0 8px 25px rgba(52, 152, 219, 0.5);
-                                        transition: all 0.3s ease;
-                                        font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-                                        animation: fadeIn 0.5s ease-in, glow 2s ease-in-out infinite alternate;
-                                    `;
-                  startButton.onmouseover = () => {
-                    startButton.style.transform = "scale(1.05) translateY(-2px)";
-                    startButton.style.boxShadow = "0 12px 35px rgba(52, 152, 219, 0.7)";
-                  };
-                  startButton.onmouseout = () => {
-                    startButton.style.transform = "scale(1) translateY(0)";
-                    startButton.style.boxShadow = "0 8px 25px rgba(52, 152, 219, 0.5)";
-                  };
-                  startButton.onclick = () => {
-                    startButton.style.transform = "scale(0.95)";
-                    setTimeout(() => {
-                      animationContainer.style.animation = "fadeOut 0.8s ease-out";
-                      setTimeout(() => {
-                        animationContainer.remove();
-                        closeVideo();
-                        setTimeout(() => {
-                          const aiDialog = document.getElementById("st-chatu8-ai-dialog");
-                          if (aiDialog && !aiDialog.classList.contains("active")) {
-                            const dialogWidth = aiDialog.offsetWidth;
-                            const dialogHeight = aiDialog.offsetHeight;
-                            const viewportWidth = window.innerWidth;
-                            const viewportHeight = window.innerHeight;
-                            const centerLeft = (viewportWidth - dialogWidth) / 2;
-                            const centerTop = (viewportHeight - dialogHeight) / 2;
-                            aiDialog.style.left = Math.max(0, centerLeft) + "px";
-                            aiDialog.style.top = Math.max(0, centerTop) + "px";
-                            aiDialog.classList.add("active");
-                            const settingsPanel = document.getElementById("st-chatu8-ai-settings-panel");
-                            if (settingsPanel) {
-                              settingsPanel.classList.add("active");
-                              addLog("[OpeningVideo] \u5DF2\u6253\u5F00\u667A\u7ED8\u59ECAI\u52A9\u624BAPI\u8BBE\u7F6E\u9762\u677F");
-                            }
-                          }
-                        }, 300);
-                      }, 800);
-                    }, 200);
-                  };
-                  animationContainer.appendChild(startButton);
-                }, 3e3);
-              }, 500);
-            };
-            animationContainer.appendChild(confirmButton);
-          }, 800);
-        }, 500);
-      }
-    }, 100);
-  };
-  animationContainer.appendChild(title);
-  animationContainer.appendChild(subtitle);
-  animationContainer.appendChild(codeDisplay);
-  animationContainer.appendChild(clickButton);
-  container.appendChild(animationContainer);
-}
-function createVideoContainer() {
-  if (videoContainer) return videoContainer;
-  videoContainer = document.createElement("div");
-  videoContainer.id = "st-chatu8-opening-video-container";
-  videoContainer.style.cssText = `
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100vw;
-        height: 100vh;
-        background: rgba(0, 0, 0, 0.95);
-        z-index: 99999;
-        display: none;
-        justify-content: center;
-        align-items: center;
-    `;
-  if (!openingStyleEl) {
-    openingStyleEl = document.createElement("style");
-    openingStyleEl.id = "st-chatu8-opening-video-style";
-    openingStyleEl.textContent = `
-        @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-        @keyframes fadeOut {
-            from { opacity: 1; }
-            to { opacity: 0; }
-        }
-        @keyframes pulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.05); }
-        }
-        @keyframes glow {
-            from { text-shadow: 0 0 15px rgba(74, 144, 226, 0.4), 0 0 30px rgba(74, 144, 226, 0.2); }
-            to { text-shadow: 0 0 20px rgba(74, 144, 226, 0.6), 0 0 40px rgba(74, 144, 226, 0.3); }
-        }
-        @keyframes bounce {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-10px); }
-        }
-        @keyframes flash {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.5; transform: scale(1.2); }
-        }
-    `;
-    document.head.appendChild(openingStyleEl);
-  }
-  const video = document.createElement("video");
-  video.id = "st-chatu8-opening-video";
-  video.style.cssText = `
-        max-width: 100%;
-        max-height: 100%;
-        object-fit: contain;
-    `;
-  video.autoplay = true;
-  video.playsInline = true;
-  const isMobile3 = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-  video.muted = isMobile3;
-  let volumeButton = null;
-  if (isMobile3) {
-    volumeButton = document.createElement("button");
-    volumeButton.innerHTML = '<i class="fa-solid fa-volume-xmark"></i>';
-    volumeButton.style.cssText = `
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            padding: 10px 15px;
-            background: rgba(255, 255, 255, 0.2);
-            color: white;
-            border: 1px solid rgba(255, 255, 255, 0.5);
-            border-radius: 5px;
-            cursor: pointer;
-            font-size: 18px;
-            transition: background 0.3s;
-            z-index: 100000;
-        `;
-    volumeButton.onclick = () => {
-      video.muted = !video.muted;
-      volumeButton.innerHTML = video.muted ? '<i class="fa-solid fa-volume-xmark"></i>' : '<i class="fa-solid fa-volume-high"></i>';
-    };
-  }
-  const chatu8Path = `${extensionFolderPath}/html/settings/enter.chatu8`;
-  const activeContainer = videoContainer;
-  fetch(chatu8Path).then((res) => {
-    if (!res.ok) throw new Error("enter.chatu8 load failed");
-    return res.blob();
-  }).then((blob) => {
-    const url = blob.type !== "video/mp4" ? URL.createObjectURL(new Blob([blob], { type: "video/mp4" })) : URL.createObjectURL(blob);
-    if (videoContainer !== activeContainer) {
-      URL.revokeObjectURL(url);
-      return;
-    }
-    if (openingVideoBlobUrl) {
-      URL.revokeObjectURL(openingVideoBlobUrl);
-    }
-    openingVideoBlobUrl = url;
-    video.src = url;
-  }).catch((err) => {
-    if (videoContainer !== activeContainer) return;
-    console.warn("[OpeningVideo] \u65B0\u7248\u89C6\u9891\u683C\u5F0F\u52A0\u8F7D\u5931\u8D25\u6216\u672A\u66F4\u65B0\uFF0C\u5C1D\u8BD5\u56DE\u9000:", err);
-    const videoFormats = ["mp4", "webm", "ogg"];
-    for (const format of videoFormats) {
-      const source = document.createElement("source");
-      const encodedFileName = encodeURIComponent("\u767B\u573A") + "." + format;
-      source.src = `${extensionFolderPath}/html/settings/${encodedFileName}`;
-      source.type = `video/${format}`;
-      video.appendChild(source);
-    }
-  });
-  const skipButton = document.createElement("button");
-  skipButton.textContent = "\u8DF3\u8FC7 (ESC)";
-  skipButton.style.cssText = `
-        position: absolute;
-        top: 20px;
-        right: 20px;
-        padding: 10px 20px;
-        background: rgba(255, 255, 255, 0.2);
-        color: white;
-        border: 1px solid rgba(255, 255, 255, 0.5);
-        border-radius: 5px;
-        cursor: pointer;
-        font-size: 14px;
-        transition: background 0.3s;
-        z-index: 100000;
-    `;
-  skipButton.onmouseover = () => {
-    skipButton.style.background = "rgba(255, 255, 255, 0.4)";
-  };
-  skipButton.onmouseout = () => {
-    skipButton.style.background = "rgba(255, 255, 255, 0.2)";
-  };
-  videoContainer.appendChild(video);
-  if (volumeButton) {
-    videoContainer.appendChild(volumeButton);
-  }
-  videoContainer.appendChild(skipButton);
-  document.body.appendChild(videoContainer);
-  const transitionToCodeGeneration = (seekToEnd) => {
-    if (codeAnimationShown || !videoContainer) return;
-    codeAnimationShown = true;
-    if (openingLoadTimeoutId) {
-      clearTimeout(openingLoadTimeoutId);
-      openingLoadTimeoutId = null;
-    }
-    if (seekToEnd) {
-      video.pause();
-      if (Number.isFinite(video.duration) && video.duration > 0) {
-        try {
-          video.currentTime = video.duration;
-        } catch {
-        }
-      }
-    }
-    skipButton.style.display = "none";
-    if (volumeButton) {
-      volumeButton.style.display = "none";
-    }
-    showCodeGenerationAnimation();
-  };
-  video.addEventListener("ended", () => {
-    transitionToCodeGeneration(false);
-  });
-  skipButton.addEventListener("click", (e) => {
-    e.stopPropagation();
-    transitionToCodeGeneration(true);
-  });
-  const escHandler = (e) => {
-    if (e.key === "Escape" && videoContainer && videoContainer.style.display === "flex") {
-      transitionToCodeGeneration(true);
-    }
-  };
-  openingEscHandler = escHandler;
-  document.addEventListener("keydown", escHandler);
-  videoContainer.addEventListener("click", (e) => {
-    if (e.target === videoContainer) {
-      transitionToCodeGeneration(true);
-    }
-  });
-  return videoContainer;
-}
-function playOpeningVideo() {
-  const settings3 = extension_settings115[extensionName];
-  if (settings3 && settings3.chatu8_code) {
-    addLog(`[OpeningVideo] \u5DF2\u6709\u667A\u7ED8\u59EC\u7F16\u53F7 ${settings3.chatu8_code}\uFF0C\u8DF3\u8FC7\u5F00\u573A\u89C6\u9891`);
-    return;
-  }
-  if (hasPlayedOnce) {
-    addLog("[OpeningVideo] \u672C\u6B21\u4F1A\u8BDD\u5DF2\u64AD\u653E\u8FC7\u5F00\u573A\u89C6\u9891\uFF0C\u8DF3\u8FC7");
-    return;
-  }
-  if (settings3 && !settings3.chatu8_code) {
-    const preGeneratedCode = generateRandomCode();
-    settings3.chatu8_code = preGeneratedCode;
-    saveSettingsDebounced74();
-    addLog(`[OpeningVideo] \u7F16\u53F7\u524D\u7F6E\u751F\u6210\u5E76\u4FDD\u5B58: ${preGeneratedCode}`);
-  }
-  try {
-    const container = createVideoContainer();
-    const video = container.querySelector("video");
-    if (!video) {
-      console.error("[OpeningVideo] \u89C6\u9891\u5143\u7D20\u672A\u627E\u5230");
-      return;
-    }
-    container.style.display = "flex";
-    const isMobile3 = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    const canPlayHandler = () => {
-      video.removeEventListener("canplay", canPlayHandler);
-      const playPromise = video.play();
-      if (playPromise !== void 0) {
-        playPromise.then(() => {
-          addLog("[OpeningVideo] \u5F00\u573A\u89C6\u9891\u64AD\u653E\u6210\u529F");
-          hasPlayedOnce = true;
-          if (isMobile3 && video.muted) {
-            const toast = document.createElement("div");
-            toast.textContent = "\u70B9\u51FB\u5DE6\u4E0A\u89D2\u56FE\u6807\u5F00\u542F\u58F0\u97F3";
-            toast.style.cssText = `
-                                position: absolute;
-                                bottom: 80px;
-                                left: 50%;
-                                transform: translateX(-50%);
-                                padding: 10px 20px;
-                                background: rgba(0, 0, 0, 0.7);
-                                color: white;
-                                border-radius: 5px;
-                                font-size: 14px;
-                                z-index: 100001;
-                                animation: fadeOut 3s forwards;
-                            `;
-            container.appendChild(toast);
-            setTimeout(() => toast.remove(), 3e3);
-          }
-        }).catch((error) => {
-          console.error("[OpeningVideo] \u89C6\u9891\u64AD\u653E\u5931\u8D25:", error);
-          addLog("[OpeningVideo] \u89C6\u9891\u64AD\u653E\u5931\u8D25: " + error.message);
-          if (isMobile3) {
-            manualPlayPromptShown = true;
-            const playButton = document.createElement("button");
-            playButton.dataset.manualPlay = "true";
-            playButton.innerHTML = '<i class="fa-solid fa-play"></i> \u70B9\u51FB\u64AD\u653E';
-            playButton.style.cssText = `
-                                position: absolute;
-                                top: 50%;
-                                left: 50%;
-                                transform: translate(-50%, -50%);
-                                padding: 15px 30px;
-                                background: rgba(255, 255, 255, 0.9);
-                                color: #333;
-                                border: none;
-                                border-radius: 8px;
-                                cursor: pointer;
-                                font-size: 18px;
-                                font-weight: bold;
-                                z-index: 100001;
-                            `;
-            playButton.onclick = () => {
-              video.play().then(() => {
-                playButton.remove();
-                manualPlayPromptShown = false;
-                hasPlayedOnce = true;
-              }).catch((err) => {
-                console.error("[OpeningVideo] \u624B\u52A8\u64AD\u653E\u4E5F\u5931\u8D25:", err);
-                closeVideo();
-              });
-            };
-            container.appendChild(playButton);
-          } else {
-            closeVideo();
-          }
-        });
-      }
-    };
-    const errorHandler = (e) => {
-      const sources = video.querySelectorAll("source");
-      const allFailed = Array.from(sources).every((source) => {
-        return source.error !== null;
-      });
-      if (allFailed) {
-        console.warn("[OpeningVideo] \u6240\u6709\u89C6\u9891\u683C\u5F0F\u90FD\u52A0\u8F7D\u5931\u8D25\uFF0C\u89C6\u9891\u6587\u4EF6\u53EF\u80FD\u4E0D\u5B58\u5728");
-        addLog("[OpeningVideo] \u89C6\u9891\u6587\u4EF6\u672A\u627E\u5230\uFF0C\u5DF2\u8DF3\u8FC7\u64AD\u653E");
-        closeVideo();
-        video.removeEventListener("error", errorHandler);
-      }
-    };
-    video.addEventListener("canplay", canPlayHandler);
-    video.addEventListener("error", errorHandler);
-    if (openingLoadTimeoutId) {
-      clearTimeout(openingLoadTimeoutId);
-    }
-    openingLoadTimeoutId = setTimeout(() => {
-      openingLoadTimeoutId = null;
-      if (videoContainer === container && container.style.display === "flex" && video.paused && !manualPlayPromptShown && !codeAnimationShown) {
-        addLog("[OpeningVideo] \u89C6\u9891\u52A0\u8F7D\u8D85\u65F6\uFF0C\u5DF2\u8DF3\u8FC7");
-        closeVideo();
-      }
-    }, 3e3);
-  } catch (error) {
-    console.error("[OpeningVideo] \u64AD\u653E\u5F00\u573A\u89C6\u9891\u65F6\u51FA\u9519:", error);
-    closeVideo();
-  }
-}
-function closeVideo() {
-  if (openingLoadTimeoutId) {
-    clearTimeout(openingLoadTimeoutId);
-    openingLoadTimeoutId = null;
-  }
-  if (openingEscHandler) {
-    document.removeEventListener("keydown", openingEscHandler);
-    openingEscHandler = null;
-  }
-  if (!videoContainer) return;
-  const targetContainer = videoContainer;
-  videoContainer = null;
-  codeAnimationShown = false;
-  manualPlayPromptShown = false;
-  targetContainer.style.animation = "fadeOut 0.5s ease-out";
-  setTimeout(() => {
-    const video = targetContainer.querySelector("video");
-    if (video) {
-      video.pause();
-      video.src = "";
-      video.removeAttribute("src");
-      video.load();
-    }
-    if (openingVideoBlobUrl) {
-      URL.revokeObjectURL(openingVideoBlobUrl);
-      openingVideoBlobUrl = null;
-    }
-    targetContainer.remove();
-    if (openingStyleEl && !videoContainer) {
-      openingStyleEl.remove();
-      openingStyleEl = null;
-    }
-  }, 500);
-  addLog("[OpeningVideo] \u5F00\u573A\u89C6\u9891\u5DF2\u5173\u95ED\u5E76\u91CA\u653E\u8D44\u6E90");
-}
-
 // utils/configHelper/settingsHelpText.js
 var PRESET_PARAMS_HELP_TIP = {
   short: "\u5C06\u5F53\u524D\u6E20\u9053\u7684\u5B89\u5168\u53C2\u6570\u7ED1\u5B9A\u5230\u63D0\u793A\u8BCD\u9884\u8BBE\uFF1B\u5F00\u542F\u300C\u81EA\u52A8\u8BFB\u53D6\u300D\u540E\u4EC5\u5728\u4E3B\u8BBE\u7F6E\u9875\u624B\u52A8\u5207\u6362\u9884\u8BBE\u65F6\u56DE\u586B",
@@ -121312,11 +115860,6 @@ async function loadAllTabsContent(container) {
     } catch (e) {
       console.warn("[Chatu8] injectHelpTips failed:", e);
     }
-    try {
-      initCollapsibleSections(container);
-    } catch (e) {
-      console.warn("[Chatu8] initCollapsibleSections failed:", e);
-    }
     return true;
   } catch (error) {
     console.error("Chatu8 UI Error: Could not load all tab contents.", error);
@@ -121325,37 +115868,14 @@ async function loadAllTabsContent(container) {
   }
 }
 function updateModeNavVisibility(settingsModal) {
-  const currentMode2 = settings2.mode || "comfyui";
-  const videoChannel = settings2.videoChannel || "comfyui";
-  let activeTabHidden = false;
-  MODE_NAV_TABS.forEach((tab) => {
-    const $link = settingsModal.find(`.st-chatu8-nav-link[data-tab="${tab}"]`);
-    if (!$link.length) return;
-    const visible = tab === currentMode2;
-    $link.toggle(visible);
-    if (!visible && $link.hasClass("active")) {
-      activeTabHidden = true;
-    }
-  });
-  VIDEO_NAV_TABS.forEach((tab) => {
-    const $link = settingsModal.find(`.st-chatu8-nav-link[data-tab="${tab}"]`);
-    if (!$link.length) return;
-    let visible = false;
-    if (videoChannel === "none") {
-      visible = false;
-    } else if (videoChannel === "runninghub") {
-      visible = tab === "runninghub_video" || tab === "video_assets" || tab === "video_asset_gen";
-    } else {
-      visible = tab === "comfyui_video" || tab === "video_assets" || tab === "video_asset_gen";
-    }
-    $link.toggle(visible);
-    if (!visible && $link.hasClass("active")) {
-      activeTabHidden = true;
-    }
-  });
-  if (activeTabHidden) {
-    settingsModal.find('.st-chatu8-nav-link[data-tab="main"]').trigger("click");
+  const mode = settings2.mode || "comfyui";
+  const video = settings2.videoChannel || "comfyui";
+  for (const tab of [...MODE_NAV_TABS, ...VIDEO_NAV_TABS]) {
+    const visible = MODE_NAV_TABS.includes(tab) ? tab === mode :
+      video !== "none" && (tab === video + "_video" || tab.startsWith("video_asset"));
+    settingsModal.find(`.st-chatu8-nav-link[data-tab="${tab}"]`).toggle(visible);
   }
+  settingsPanel?.sync();
 }
 function updateGenerationModeHandlers() {
   replaceWithSd();
@@ -121376,11 +115896,6 @@ async function initUI({ check_update: check_update2 }) {
   } catch (error) {
     console.error("[UI] \u521D\u59CB\u5316 jiuguanStorage \u5931\u8D25:", error);
   }
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.type = "text/css";
-  link.href = `${extensionFolderPath}/style.css`;
-  document.head.appendChild(link);
   try {
     const response = await fetch(`${extensionFolderPath}/settings.html`);
     if (!response.ok) throw new Error("Failed to fetch settings.html");
@@ -121829,13 +116344,7 @@ async function initUI({ check_update: check_update2 }) {
     $("#chatu8_fab_size_value").val(floatBallSize);
     normalizeFabVideoPaths(settings2);
     applyFabSettings();
-    const activeTabId = $(".st-chatu8-nav-link.active").data("tab");
-    if (activeTabId === "character") {
-      const characterTab = $("#st-chatu8-tab-character");
-      if (characterTab.length) {
-        refreshCharacterSettings(characterTab);
-      }
-    }
+    if (settingsPanel) updateModeNavVisibility($("#ch-settings-modal"));
     updateNovelaiOtherSiteVisibility();
     updateNovelaiModelUIState(settings2.novelaimode);
   }
@@ -121845,14 +116354,7 @@ async function initUI({ check_update: check_update2 }) {
   const settingsModal = $("#ch-settings-modal");
   initUpdateCheck(settingsModal, check_update2);
   setTimeout(() => generateMissingThumbnails(), 5e3);
-  const originalShowSettingsPanel = showSettingsPanel;
-  const wrappedShowSettingsPanel = function() {
-    playOpeningVideo();
-    setTimeout(() => {
-      originalShowSettingsPanel();
-    }, 100);
-  };
-  window.showChatuSettingsPanel = wrappedShowSettingsPanel;
+  window.showChatuSettingsPanel = showSettingsPanel;
   window.loadSilterTavernChatu8Settings = loadSettingsIntoUI;
   window.refreshNovelaiProfileSelect = refreshNovelaiProfileSelect;
   window.refreshComfyuiProfileSelect = refreshComfyuiProfileSelect;
@@ -121863,40 +116365,6 @@ async function initUI({ check_update: check_update2 }) {
   initCharRefGroupEditor(settingsModal);
   initPreciseCharRefGroupEditor(settingsModal);
   settingsModal.find("#ch-settings-modal-close").on("click", hideSettingsPanel);
-  const scrollTopBtn = settingsModal.find("#ch-scroll-top");
-  const scrollBottomBtn = settingsModal.find("#ch-scroll-bottom");
-  let scrollTimeout;
-  let lastScrollTop = 0;
-  settingsModal.find(".st-chatu8-content").on("scroll", function() {
-    const content = $(this);
-    const currentScrollTop = content.scrollTop();
-    const scrollHeight = content[0].scrollHeight;
-    const clientHeight = content[0].clientHeight;
-    clearTimeout(scrollTimeout);
-    if (currentScrollTop > lastScrollTop) {
-      scrollTopBtn.removeClass("show");
-      if (currentScrollTop + clientHeight < scrollHeight - 10) {
-        scrollBottomBtn.addClass("show");
-      }
-    } else if (currentScrollTop < lastScrollTop) {
-      scrollBottomBtn.removeClass("show");
-      if (currentScrollTop > 10) {
-        scrollTopBtn.addClass("show");
-      }
-    }
-    lastScrollTop = currentScrollTop;
-    scrollTimeout = setTimeout(() => {
-      scrollTopBtn.removeClass("show");
-      scrollBottomBtn.removeClass("show");
-    }, 1500);
-  });
-  scrollTopBtn.on("click", () => {
-    settingsModal.find(".st-chatu8-content").animate({ scrollTop: 0 }, 300);
-  });
-  scrollBottomBtn.on("click", () => {
-    const content = settingsModal.find(".st-chatu8-content");
-    content.animate({ scrollTop: content[0].scrollHeight }, 300);
-  });
   if (extension_settings118[extensionName].gestureEnabled == true || extension_settings118[extensionName].gestureEnabled === "true") {
     initGestureMonitor();
   }
@@ -121908,25 +116376,13 @@ async function initUI({ check_update: check_update2 }) {
   initPromptSettings(settingsModal, settings2);
   setupPresetBoxes(settingsModal);
   initCollapsibleSections(settingsModal);
-  settingsModal.on("click", ".st-chatu8-toggle", function() {
-    const checkbox = $(this).find('input[type="checkbox"]');
-    if (checkbox.length) {
-      checkbox.prop("checked", !checkbox.prop("checked")).trigger("change");
-    }
+  settingsModal.on("click", ".st-chatu8-toggle", function(event) {
+    if (event.target.tagName !== "INPUT") this.querySelector("input[type=checkbox]")?.click();
   });
-  settingsModal.find(".st-chatu8-nav-link").on("click", function(e) {
-    e.preventDefault();
-    const tabId = $(this).data("tab");
-    if ($(this).hasClass("active")) {
-      return;
-    }
-    settingsModal.find(".st-chatu8-nav-link").removeClass("active");
-    $(this).addClass("active");
-    const tabContents = settingsModal.find(".st-chatu8-content > .st-chatu8-tab-content");
-    tabContents.removeClass("active");
-    const targetTab = settingsModal.find(`#st-chatu8-tab-${tabId}`);
-    if (targetTab.length) {
-      targetTab.addClass("active");
+  settingsPanel = bindSettingsPanel(settingsModal[0], {
+    close: hideSettingsPanel,
+    onPage(tabId, page) {
+      const targetTab = $(page);
       if (tabId === "log") {
         updateLogView();
         updateErrorStats();
@@ -121935,7 +116391,7 @@ async function initUI({ check_update: check_update2 }) {
         updateNovelaiModelUIState();
         updateNovelaiOtherSiteVisibility();
       } else if (tabId === "character") {
-        refreshCharacterSettings(targetTab);
+        if (!characterEditor.isBound()) refreshCharacterSettings();
       } else if (tabId === "video_assets") {
         renderAssetsList();
       } else if (tabId === "video_asset_gen") {
@@ -121945,30 +116401,12 @@ async function initUI({ check_update: check_update2 }) {
       } else if (tabId === "llm") {
         eventSource47.emit("st_chatu8_llm_preview_sync");
       }
+      if (settings2.lastTab !== tabId) {
+        settings2.lastTab = tabId;
+        saveSettingsDebounced75();
+      }
     }
-    settings2.lastTab = tabId;
   });
-  const lastTabId = settings2.lastTab || "main";
-  const initialTabLink = settingsModal.find(`.st-chatu8-nav-link[data-tab="${lastTabId}"]`);
-  if (initialTabLink.length && !initialTabLink.hasClass("active")) {
-    settingsModal.find(".st-chatu8-nav-link").removeClass("active");
-    initialTabLink.addClass("active");
-    settingsModal.find(".st-chatu8-content > .st-chatu8-tab-content").removeClass("active");
-    const initialTabContent = settingsModal.find(`#st-chatu8-tab-${lastTabId}`);
-    initialTabContent.addClass("active");
-    if (lastTabId === "log") {
-      updateLogView();
-      updateErrorStats();
-      updateImageGenStats();
-    } else if (lastTabId === "knowledgeBase") {
-      refreshKnowledgeBaseSettings(initialTabContent);
-    }
-  } else if (settingsModal.find(".st-chatu8-nav-link.active").length === 0) {
-    const firstLink = settingsModal.find(".st-chatu8-nav-link").first();
-    firstLink.addClass("active");
-    const firstTabId = firstLink.data("tab");
-    settingsModal.find(`#st-chatu8-tab-${firstTabId}`).addClass("active");
-  }
   initPromptReplaceControls(settingsModal);
   initPromptTriggerControls(settingsModal);
   initPresetParamsControls(settingsModal);
@@ -121996,6 +116434,7 @@ async function initUI({ check_update: check_update2 }) {
     $kbNavLink.toggle(isKnowledgeBaseEnabled());
   }
   updateModeNavVisibility(settingsModal);
+  settingsPanel.select(settings2.lastTab);
   initAboutProtection(settingsModal[0]);
   initAiAssistant(settingsModal);
   settingsModal.find("#migrate-database-btn").on("click", migrateDatabase);
@@ -122572,13 +117011,7 @@ async function initUI({ check_update: check_update2 }) {
         const settingKey = key;
         settings2[settingKey] = value;
         if (settingKey == "scriptEnabled") {
-          let conet = getContext24();
-          const settings3 = extension_settings118[extensionName];
-          if (conet && conet.chatId) {
-            if (!conet.chatMetadata) conet.chatMetadata = {};
-            if (!conet.chatMetadata.variables) conet.chatMetadata.variables = {};
-            conet.chatMetadata.variables.zhihuiji = settings3.scriptEnabled;
-          }
+          syncPluginFlag();
           updateGenerationModeHandlers();
         }
         saveSettingsDebounced75();
@@ -123375,84 +117808,9 @@ if (typeof window !== "undefined" && typeof window.requestIdleCallback === "func
 }
 window.imagesid = "";
 window.xiancheng = true;
-async function checkForUpdates2() {
-  try {
-    const localManifestResponse = await fetch(`${extensionFolderPath}/manifest.json?t=${(/* @__PURE__ */ new Date()).getTime()}`, { cache: "no-cache" });
-    if (localManifestResponse.ok) {
-      const localManifest = await localManifestResponse.json();
-      const localVersion = localManifest.version;
-      window.chatu8LocalVersion = localVersion;
-    } else {
-      console.error("Failed to fetch local manifest for version check.");
-    }
-  } catch (error) {
-    console.error("Error fetching local manifest:", error);
-  }
-  const updateNotesElement = document.getElementById("ch-update-notes");
-  console.log("Checking for updates...", updateNotesElement);
-  try {
-    const remoteManifestUrl = `https://raw.githubusercontent.com/sanjusss/st-chatu8/main/manifest.json?t=${(/* @__PURE__ */ new Date()).getTime()}`;
-    const response = await fetch(remoteManifestUrl, { cache: "no-cache" });
-    if (!response.ok) {
-      console.error("Failed to fetch remote manifest for update check.");
-      if (updateNotesElement) {
-        updateNotesElement.textContent = "\u65E0\u6CD5\u83B7\u53D6\u6700\u65B0\u66F4\u65B0\uFF0C\u5C1D\u8BD5\u70B9\u51FB\u66F4\u65B0\u6309\u94AE\uFF0C\u68C0\u67E5\u66F4\u65B0\u3002";
-      }
-      window.chatu8UpdateAvailable = false;
-      return;
-    }
-    const remoteManifest = await response.json();
-    const remoteVersion = remoteManifest.version;
-    window.chatu8RemoteVersion = remoteVersion;
-    if (updateNotesElement && remoteManifest.updata) {
-      updateNotesElement.textContent = remoteManifest.updata;
-      updateNotesElement.dispatchEvent(new CustomEvent("chatu8-changelog-update", {
-        detail: { rawText: remoteManifest.updata, currentVersion: window.chatu8LocalVersion }
-      }));
-    }
-    if (window.chatu8LocalVersion) {
-      if (remoteVersion.localeCompare(window.chatu8LocalVersion, void 0, { numeric: true, sensitivity: "base" }) > 0) {
-        console.log(`New version available: ${remoteVersion} (current: ${window.chatu8LocalVersion})`);
-        window.chatu8UpdateAvailable = true;
-      } else {
-        console.log("Extension is up to date.");
-        window.chatu8UpdateAvailable = false;
-      }
-    } else {
-      window.chatu8UpdateAvailable = false;
-    }
-  } catch (error) {
-    console.error("Error checking for updates:", error);
-    if (updateNotesElement) {
-      updateNotesElement.textContent = "\u65E0\u6CD5\u83B7\u53D6\u6700\u65B0\u66F4\u65B0\uFF0C\u5C1D\u8BD5\u70B9\u51FB\u66F4\u65B0\u6309\u94AE\uFF0C\u68C0\u67E5\u66F4\u65B0\u3002";
-    }
-    window.chatu8UpdateAvailable = false;
-  }
-}
 main();
-function loadCSS(url) {
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = `${extensionFolderPath}/${url}?t=${(/* @__PURE__ */ new Date()).getTime()}`;
-  document.head.appendChild(link);
-}
 async function main() {
-  const cssFiles = [
-    "styles/main.css",
-    "styles/about.css",
-    "styles/forms.css",
-    "styles/cache.css",
-    "styles/image_cache.css",
-    "styles/modals.css",
-    "styles/fab.css",
-    "styles/responsive.css",
-    "styles/click-trigger.css",
-    "styles/ai-assistant.css",
-    "styles/summary-manager.css",
-    "styles/promptTriggerEditor.css"
-  ];
-  cssFiles.forEach(loadCSS);
-  const mergedSettings = { ...JSON.parse(JSON.stringify(defaultSettings)), ...extension_settings121[extensionName] };
+  const mergedSettings = { ...JSON.parse(JSON.stringify(defaultSettings)), ...globalSettingsOnly(extension_settings121[extensionName]) };
   const videoPathsMigrated = normalizeFabVideoPaths(mergedSettings);
   if (videoPathsMigrated) {
     console.log("[st-chatu8] \u81EA\u52A8\u8FC1\u79FB\u65E7\u7248\u89C6\u9891\u914D\u7F6E\u8DEF\u5F84 -> .chatu8");
@@ -123465,7 +117823,6 @@ async function main() {
   if (videoPathsMigrated || configMigrated) {
     saveSettingsDebounced76();
   }
-  ensureInjectionTemplatesInit();
   installGlobalErrorHandler();
   initImageGenStatsListener();
   await initUI({ check_update });
@@ -123474,7 +117831,6 @@ async function main() {
   initializeASR();
   setTimeout(addNewElement, 2e3);
   setInterval(chenk, 4e3);
-  await checkForUpdates2();
 }
 function addNewElement() {
   const targetElement = document.querySelector("#option_toggle_AN");

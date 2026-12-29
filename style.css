@@ -1,3 +1,4 @@
+/* sanjusss <8220722+sanjusss@users.noreply.github.com> 2026-12-29 · 统一样式入口并引入设置面板布局，AFPL v9 */
 @import url('./styles/main.css');
 @import url('./styles/forms.css');
 @import url('./styles/modals.css');
@@ -21,6 +22,12 @@
 @import url('./styles/video_frame_extractor.css');
 @import url('./styles/video_asset_gen.css');
 @import url('./styles/presetBox.css');
+
+@import url('./styles/click-trigger.css');
+@import url('./styles/ai-assistant.css');
+@import url('./styles/summary-manager.css');
+@import url('./styles/promptTriggerEditor.css');
+@import url('./styles/settings-panel.css');
 
 /* Sub-navigation styles */
 .st-chatu8-sub-nav {

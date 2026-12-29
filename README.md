@@ -1,11 +1,11 @@
 # SillyTavern 文生图 (st-chatu8)
 
 **作者:** 从前跟你一样
-**版本:** 3.2.10 （sanjusss 分支）
+**版本:** 4.0.0 （sanjusss 分支）
 
-> 2026-12-29 由 sanjusss <8220722+sanjusss@users.noreply.github.com> 修改，新增 RunningHub Anima LATENT 端内解码、文件测试、移动端省电模式和重画检查，安装和更新地址指向本分支。沿用 [Aladdin Free Public License v9](LICENSE)。
+> 2026-12-29 由 sanjusss <8220722+sanjusss@users.noreply.github.com> 修改。重构设置面板，新增按会话保存的角色管理、设置搜索及 RunningHub Anima LATENT 本地解码。沿用 [Aladdin Free Public License v9](LICENSE)。
 
-这是一个为 [SillyTavern](https://github.com/SillyTavern/SillyTavern) 设计的第三方扩展，它将强大的文生图功能无缝集成到您的聊天体验中。通过简单的标记，您可以在对话中直接调用 Stable Diffusion、NovelAI 或 ComfyUI，将文字描述变为生动的图像。
+这是适用于 SillyTavern 和 TauriTavern 的第三方文生图插件。可选择 Stable Diffusion、NovelAI、ComfyUI、RunningHub 或 Banana / Grok。
 
 ## ✨ 功能
 
@@ -37,9 +37,24 @@
 2.  重启 SillyTavern。
 3.  在扩展菜单中启用 "st-chatu8"。
 
+## 4.0 的角色管理
+
+**每个聊天使用独立角色库。4.0 不迁移旧版全局角色，预设导入只接受新版同类文件。** 旧版资料如需留存，请在升级前自行备份。生图渠道、密钥、工作流和界面主题仍是全局设置。
+
+1. 打开聊天，在手机底部点「角色」，在桌面侧栏点「角色管理」。顶部会显示当前会话名。未打开聊天时不能编辑。
+2. 点「新建」，填写名称和角色特征，打开「加入启用列表」。在「服装」新建服装后，可到角色页的「关联服装」里添加。
+3. 用「启用列表」切换或编辑本会话的名单。点名字旁的 × 可以移除，展开「批量编辑」可一次填写多个预设名。「更多」中可编辑通用角色、通用服装、Banana 角色和注入模板。这些设置也只在当前聊天中生效。
+4. 改动会自动保存。若提示「保存失败，重试」，点提示即可重试。需要在另一聊天使用同一角色时，点预设旁的「…」导出。在目标聊天的同一类型下导入独立副本。导出时可选择是否包含关联角色和服装，导入遇到同名预设时会先确认。
+
+角色资料和附件引用保存在聊天元数据中，分享聊天存档前请检查内容。照片和音频按「存储与缓存」中的设置存入本机 IndexedDB 或酒馆文件目录。仅复制聊天文件不会复制附件。移除预设时保留文件，以免影响仍引用它们的聊天分支。
+
+## 查找设置
+
+手机底部的「生图」会打开当前渠道，「日志」显示任务列表和插件日志。点顶部放大镜可直接查找「种子」「解码模式」等设置。全局设置的导入、导出与重置位于「主要设置 → 备份与重置」。导出文件可能包含 API 密钥，请妥善保管。
+
 ## 在 TauriTavern 使用 Anima LATENT
 
-在 TauriTavern 的扩展管理中用上面的 Git 地址安装，重新加载后打开「文生图设置」→「RunningHub」→「Anima · LATENT 本地解码」。点击「添加 Anima LATENT 预设」，填入已保存的 SaveLatent 工作流 ID。可先选择一份本地 .latent 文件测试，无需 API Key。
+在 TauriTavern 扩展管理中用上面的 Git 地址安装，重新加载后，在「主要设置」将生图渠道设为 RunningHub。点「配置」，展开「Anima · LATENT 本地解码」，点击「添加 Anima LATENT 预设」，填入已保存的 SaveLatent 工作流 ID。可先用本地 .latent 文件测试，无需 API Key。
 
 在 RunningHub 的「生成参数」里将种子设为 `-1`，手动重画时每次都会提交新的随机种子。如画面重复，可在「日志」中核对提交种子、文件种子和 LATENT 指纹。
 
@@ -55,18 +70,18 @@
 
 ### 2. 配置后端
 
--   在 **“主要设置”** 标签页中，选择您希望使用的 **模式** (SD / NovelAI / ComfyUI)。
--   切换到对应后端的标签页 (例如 "SD")，填入您的 API 地址 (如 `http://127.0.0.1:7860`)，并点击 **“测试连接”** 确保插件可以正常通信。
+-   在「主要设置」启用插件，选择生图渠道。
+-   点「配置」进入所选渠道，填写服务地址或 API 密钥。
 -   根据您的需求，配置模型、采样器、默认尺寸等参数。
 
 ### 3. 在聊天中生成图片
 
-在任意聊天消息中，使用您在 **“主要设置” -> “标记”** 中定义的 **开始标记** 和 **结束标记** (默认为 `[` 和 `]`) 来包裹您的绘图提示词。
+用「主要设置 → 提示词标记」中指定的开始和结束标记包裹绘图提示词。默认标记为 `image###` 和 `###`。
 
-**示例:**
+例如，可以这样描写一座灯塔。
 
 ```
-[1girl, solo, beautiful detailed eyes, looking at viewer]
+image###lighthouse at sunset, watercolor###
 ```
 
 插件会自动检测到这段内容，调用您选择的后端，并将生成的图片显示在聊天界面中。
@@ -78,11 +93,11 @@
 ### 主要设置
 
 -   **启用插件**: 插件的总开关。
--   **模式**: 选择默认使用的文生图后端 (SD, NovelAI, ComfyUI)。
--   **标记**: 自定义用于触发图片生成的开始和结束符号。
--   **缓存管理**: 设置图片缓存的有效期，或一键清除所有缓存。
+-   **生图渠道** 可切换 SD、NovelAI、ComfyUI、RunningHub 和 Banana / Grok。
+-   **提示词标记** 可自定义生图提示词的开始和结束符号。
+-   **存储与缓存** 可设置图片缓存的清理范围和存储位置。
 
-### SD / NovelAI / ComfyUI 标签页
+### 生图渠道设置
 
 每个后端都有独立的配置页面，通常包括：
 
@@ -121,6 +136,12 @@
 ## 帮助与支持
 
 -   [飞书文档](https://gxcgf4l6b2y.feishu.cn/docx/XDo7dLpvhov6AexuLu3c8mpynSC?from=from_copylink)
+
+## 开发验证
+
+在插件目录运行 `node --test tests/*.test.mjs` 可检查会话隔离、提示词展开和 LATENT 解码。
+
+浏览器回归测试需要可用的 Playwright 和 Chromium。运行 `node tests/settings.browser.mjs /path/to/TauriTavern/src`。如需指定 Chromium 可执行文件，可设置环境变量 `CHROMIUM_PATH`。测试只读取宿主静态资源，使用模拟会话，拦截所有网络请求。
 
 ## 许可证
 

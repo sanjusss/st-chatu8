@@ -1,8 +1,25 @@
+<!-- sanjusss <8220722+sanjusss@users.noreply.github.com> 2026-12-29 · 优先显示当前任务与运行日志，AFPL v9 -->
 <div id="ch-tab-log">
-    <!-- 生图生涯 -->
     <div class="st-chatu8-settings-section">
-        <h3>🎨 生图生涯</h3>
-
+        <h3>当前任务 <span id="ch-task-stats" class="st-chatu8-task-stats" style="display: none;"></span></h3>
+            <div id="ch-task-list" class="st-chatu8-task-list">
+                <div class="st-chatu8-task-empty">暂无任务</div>
+            </div>
+        <div class="ch-tool-menu">
+            <button id="ch-clear-completed" class="ch-tool">清空已完成</button>
+            <button id="ch-cancel-all-tasks" class="ch-tool ch-danger">全部取消</button>
+        </div>
+    </div>
+    <div class="st-chatu8-settings-section">
+        <h3><label for="ch-log-textarea">插件日志</label></h3>
+        <textarea id="ch-log-textarea" class="st-chatu8-textarea" rows="9" readonly></textarea>
+        <div class="ch-tool-menu">
+            <button id="ch-export-log" class="ch-tool">导出日志</button>
+            <button id="ch-clear-log" class="ch-tool ch-danger">清空日志</button>
+        </div>
+    </div>
+    <details class="st-chatu8-settings-section ch-disclosure">
+        <summary><i class="fa-solid fa-chart-column"></i>生图统计</summary>
         <!-- 汇总卡片 -->
         <div id="ch-gen-summary" style="margin-bottom: 10px;">
             <span style="color: #888;">加载中...</span>
@@ -38,11 +55,9 @@
         <div class="st-chatu8-field-col" style="font-size: 12px; color: #888;">
             <span>💡 每次生图成功自动记录，永久保存，按 日/周/月/年 查看趋势。</span>
         </div>
-    </div>
-
-    <!-- 调试模式 -->
-    <div class="st-chatu8-settings-section">
-        <h3>🔧 调试模式</h3>
+    </details>
+    <details class="st-chatu8-settings-section ch-disclosure">
+        <summary><i class="fa-solid fa-bug"></i>调试模式</summary>
         <div class="st-chatu8-field">
             <label>调试开关</label>
             <div style="display: flex; align-items: center; gap: 10px;">
@@ -63,11 +78,9 @@
         <div class="st-chatu8-field-col" style="font-size: 12px; color: #888;">
             <span>💡 调试模式记录详细的函数执行时间和分支逻辑，开关不持久化，关闭设置页面后需重新启用。</span>
         </div>
-    </div>
-
-    <!-- 错误收集器 -->
-    <div class="st-chatu8-settings-section">
-        <h3>🚨 错误记录 <span style="font-size: 12px; color: #FFA726; font-weight: normal;">（全局监听 · 非本插件专属）</span></h3>
+    </details>
+    <details class="st-chatu8-settings-section ch-disclosure">
+        <summary><i class="fa-solid fa-circle-exclamation"></i>酒馆错误记录</summary>
         <div class="st-chatu8-field-col"
             style="font-size: 12px; color: #FFB74D; background: rgba(255,167,38,0.08); border-left: 3px solid #FFA726; padding: 8px 10px; border-radius: 4px; margin-bottom: 8px; line-height: 1.6;">
             <span>
@@ -92,45 +105,5 @@
         <div class="st-chatu8-field-col" style="font-size: 12px; color: #888;">
             <span>💡 自动记录浏览器运行时错误，不受普通日志清除影响，最多保存 500 条记录。下载诊断包时会附带当前日志，便于一起排查。多数错误与本插件无关，仅供参考。</span>
         </div>
-    </div>
-
-    <!-- 普通日志 -->
-    <div class="st-chatu8-settings-section">
-        <h3>📋 日志 <span style="font-size: 12px; color: #4FC3F7; font-weight: normal;">（← 排查本插件问题请看这里）</span></h3>
-        <div class="st-chatu8-field-col"
-            style="font-size: 12px; color: #81D4FA; background: rgba(79,195,247,0.08); border-left: 3px solid #4FC3F7; padding: 8px 10px; border-radius: 4px; margin-bottom: 8px; line-height: 1.6;">
-            <span>
-                ✅ <strong>这里才是本插件的运行日志。</strong>反馈问题时请导出此处的日志，而不是上方的「错误记录」。
-            </span>
-        </div>
-        <div class="st-chatu8-field">
-            <label>操作</label>
-            <div>
-                <button id="ch-export-log" class="st-chatu8-btn">导出日志</button>
-                <button id="ch-clear-log" class="st-chatu8-btn danger">清空日志</button>
-            </div>
-        </div>
-        <div class="st-chatu8-field-col">
-            <label for="ch-log-textarea">日志输出</label>
-            <textarea id="ch-log-textarea" class="st-chatu8-textarea" rows="15" readonly style="font-family: monospace; font-size: 12px;"></textarea>
-        </div>
-    </div>
-
-    <!-- 任务管理器 -->
-    <div class="st-chatu8-settings-section">
-        <h3>📊 任务管理 <span id="ch-task-stats" class="st-chatu8-task-stats" style="display: none;"></span></h3>
-        <div class="st-chatu8-field">
-            <label>操作</label>
-            <div>
-                <button id="ch-cancel-all-tasks" class="st-chatu8-btn danger">全部取消</button>
-                <button id="ch-clear-completed" class="st-chatu8-btn">清空已完成</button>
-            </div>
-        </div>
-        <div class="st-chatu8-field-col">
-            <label>任务列表</label>
-            <div id="ch-task-list" class="st-chatu8-task-list">
-                <div class="st-chatu8-task-empty">暂无任务</div>
-            </div>
-        </div>
-    </div>
+    </details>
 </div>
