@@ -1,9 +1,9 @@
 /**
  * ====================================================
  * st-chatu8 (智绘姬) - SillyTavern 文生图扩展
- * 修改：sanjusss <8220722+sanjusss@users.noreply.github.com>，2026-12-29
+ * 修改：sanjusss <8220722+sanjusss@users.noreply.github.com>，2026-12-30
  * 支持 RunningHub Anima LATENT 本地解码和移动端省电模式，修复手动重画与页面恢复，更新来源指向本 fork。
- * 重构设置导航、移动端交互及角色管理，角色库和引用按会话独立保存。
+ * 重构设置导航、移动端交互及角色管理，角色库和引用按会话独立保存；修复 RunningHub 质量预设界面回填与 IndexedDB 尾队列元数据覆写。
  * Copyright (C) 从前跟你一样 (github.com/damoshen123)
  *
  * 【授权声明】
@@ -4868,14 +4868,21 @@ async function setItemImg(tag, imgBase64, options = { format: "png" }) {
         console.error("Failed to create or store thumbnail:", thumbnailError);
       }
       await tailStep(options);
-      if (tailCarry.entry) tailCarry.entry.thumbnail_size = tailThumbnailSize;
-      await setMetadata(tailCarry.metadata);
+      const latestMetadata = await getMetadata();
+      const liveEntry = tailMd5 && latestMetadata[tailMd5];
+      const liveImage = liveEntry && Array.isArray(liveEntry.images) ? liveEntry.images.find((img) => img && img.uuid === tailCarry.uuid) : null;
+      if (liveImage) {
+        liveImage.thumbnail_size = tailThumbnailSize;
+        await setMetadata(latestMetadata);
+      }
       if (tailCarry.settingsTouched) {
         scheduleSettingsSave("index");
         flushSettingsSave();
       }
-      if (!window.imagesid) window.imagesid = {};
-      window.imagesid[tailMd5] = tailCarry.newDate;
+      if (liveImage) {
+        if (!window.imagesid) window.imagesid = {};
+        window.imagesid[tailMd5] = tailCarry.newDate;
+      }
       return "indexeddb_saved";
     }
     const md5 = CryptoJS.MD5(tag).toString();
@@ -4947,8 +4954,6 @@ async function setItemImg(tag, imgBase64, options = { format: "png" }) {
         options.__tailCarry.thumbnailUUID = thumbnailUUID;
         options.__tailCarry.newDate = newDate;
         options.__tailCarry.base64Data = imgBase64.split(",")[1] || imgBase64;
-        options.__tailCarry.metadata = metadata;
-        options.__tailCarry.entry = newImageEntry;
         options.__tailCarry.settingsTouched = frontSettingsTouched;
       }
       return "indexeddb_saved";
@@ -115946,7 +115951,7 @@ async function initUI({ check_update: check_update2 }) {
       settings2.theme_id = "\u9ED8\u8BA4-\u767D\u5929";
     }
     applyTheme(settings2.themes[settings2.theme_id]);
-    const mainKeys = ["scriptEnabled", "helpTipsEnabled", "disablePluginToast", "newlineFixEnabled", "mode", "client", "displayMode", "heavyFrontendMode", "insertOriginalText", "dbclike", "collapseImage", "zidongdianji", "zidongdianji2", "longPressToEdit", "clickToPreview", "startTag", "endTag", "cache", "sdUrl", "st_chatu8_sd_auth", "comfyuiUrl", "comfyui_max_concurrency", "comfyui_timeout", "novelaiApi", "novelaisite", "novelaiOtherSite", "enableCloudQueue", "cloudQueueUrl", "cloudQueueGreeting", "showQueueGreeting", "novelaimode", "novelai_v5_effort", "novelai_sampler", "Schedule", "novelai_v5_schedule", "nai3Scale", "cfg_rescale", "AI_use_coords", "sm", "dyn", "nai3Variety", "nai3Deceisp", "sd_cwidth", "sd_cheight", "sd_csteps", "sd_cseed", "sdCfgScale", "restoreFaces", "novelai_width", "novelai_height", "novelai_steps", "novelai_seed", "nai3VibeTransfer", "enableVibeGroupTransfer", "randomVibeGroup", "normalizeRefStrength", "InformationExtracted", "ReferenceStrength", "nai3CharRef", "nai5PreciseCharRef", "nai3StylePerception", "comfyui_width", "comfyui_height", "comfyui_steps", "comfyui_seed", "cfg_comfyui", "worker", "ipa", "c_fenwei", "c_xijie", "c_quanzhong", "c_idquanzhong", "AQT_sd", "UCP_sd", "AQT_novelai", "UCP_novelai", "AQT_comfyui", "UCP_comfyui", "addFurryDataset", "sd_cupscale_factor", "sd_chires_fix", "sd_chires_steps", "sd_cdenoising_strength", "sd_cclip_skip", "sd_cadetailer", "worldBookEnabled", "ai_temperature", "ai_top_p", "ai_presence_penalty", "ai_frequency_penalty", "ai_stream", "ai_private", "ai_token", "vocabulary_search_startswith", "vocabulary_search_limit", "vocabulary_search_sort", "enablePregen", "autoLLMImageGen", "randomYushe", "aiAutonomousResolution", "videoChannel", "imageAlignment", "imageSizeScale", "imageGenInterval", "translation_system_prompt", "ai_test_system", "ai_test_user", "ai_test_output", "jiuguanchucun", "vibeJiuguanchucun", "convertToJpegStorage", "weilin_lora_fix"];
+    const mainKeys = ["scriptEnabled", "helpTipsEnabled", "disablePluginToast", "newlineFixEnabled", "mode", "client", "displayMode", "heavyFrontendMode", "insertOriginalText", "dbclike", "collapseImage", "zidongdianji", "zidongdianji2", "longPressToEdit", "clickToPreview", "startTag", "endTag", "cache", "sdUrl", "st_chatu8_sd_auth", "comfyuiUrl", "comfyui_max_concurrency", "comfyui_timeout", "novelaiApi", "novelaisite", "novelaiOtherSite", "enableCloudQueue", "cloudQueueUrl", "cloudQueueGreeting", "showQueueGreeting", "novelaimode", "novelai_v5_effort", "novelai_sampler", "Schedule", "novelai_v5_schedule", "nai3Scale", "cfg_rescale", "AI_use_coords", "sm", "dyn", "nai3Variety", "nai3Deceisp", "sd_cwidth", "sd_cheight", "sd_csteps", "sd_cseed", "sdCfgScale", "restoreFaces", "novelai_width", "novelai_height", "novelai_steps", "novelai_seed", "nai3VibeTransfer", "enableVibeGroupTransfer", "randomVibeGroup", "normalizeRefStrength", "InformationExtracted", "ReferenceStrength", "nai3CharRef", "nai5PreciseCharRef", "nai3StylePerception", "comfyui_width", "comfyui_height", "comfyui_steps", "comfyui_seed", "cfg_comfyui", "worker", "ipa", "c_fenwei", "c_xijie", "c_quanzhong", "c_idquanzhong", "AQT_sd", "UCP_sd", "AQT_novelai", "UCP_novelai", "AQT_comfyui", "UCP_comfyui", "AQT_runninghub", "UCP_runninghub", "addFurryDataset", "sd_cupscale_factor", "sd_chires_fix", "sd_chires_steps", "sd_cdenoising_strength", "sd_cclip_skip", "sd_cadetailer", "worldBookEnabled", "ai_temperature", "ai_top_p", "ai_presence_penalty", "ai_frequency_penalty", "ai_stream", "ai_private", "ai_token", "vocabulary_search_startswith", "vocabulary_search_limit", "vocabulary_search_sort", "enablePregen", "autoLLMImageGen", "randomYushe", "aiAutonomousResolution", "videoChannel", "imageAlignment", "imageSizeScale", "imageGenInterval", "translation_system_prompt", "ai_test_system", "ai_test_user", "ai_test_output", "jiuguanchucun", "vibeJiuguanchucun", "convertToJpegStorage", "weilin_lora_fix"];
     mainKeys.forEach((key) => {
       const element = document.getElementById(key);
       if (element) {

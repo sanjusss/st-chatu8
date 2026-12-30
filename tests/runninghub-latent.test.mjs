@@ -274,3 +274,115 @@ test("queued eco jobs stay local, respect the gap and run in a hidden WebView", 
   assert.equal(loads.filter(name => name === "anima-mobile.onnx").length, 3);
   assert.ok(!loads.includes("taew2_1.onnx"));
 });
+
+test("RunningHub quality preset selects sync from settings instead of staying on the first option", async () => {
+  const html = await readFile(new URL("../html/settings/runninghub.html", import.meta.url), "utf8");
+  const selectOptions = id => {
+    const match = html.match(new RegExp(`<select id="${id}"[\\s\\S]*?</select>`));
+    assert.ok(match, id);
+    return [...match[0].matchAll(/<option value="([^"]*)"/g)].map(item => item[1]);
+  };
+  const aqtOptions = selectOptions("AQT_runninghub");
+  const ucpOptions = selectOptions("UCP_runninghub");
+  const aqtDefault = bundle.match(/AQT_runninghub:\s*"([^"]*)"/)?.[1];
+  const ucpDefault = bundle.match(/UCP_runninghub:\s*"([^"]*)"/)?.[1];
+  assert.ok(aqtDefault && aqtOptions.includes(aqtDefault));
+  assert.ok(ucpDefault && ucpOptions.includes(ucpDefault));
+  assert.equal(ucpOptions[0], "");
+
+  const syncSnippet = section('    const mainKeys = [', '    if (settings2.comfyui_max_concurrency)');
+  const elements = {
+    AQT_runninghub: { value: aqtOptions[0] },
+    UCP_runninghub: { value: ucpOptions[0] }
+  };
+  const sync = settings2 => runInNewContext(syncSnippet, {
+    settings2,
+    document: { getElementById: id => elements[id] || null }
+  });
+
+  sync({ AQT_runninghub: aqtDefault, UCP_runninghub: ucpDefault });
+  assert.equal(elements.AQT_runninghub.value, aqtDefault);
+  assert.equal(elements.UCP_runninghub.value, ucpDefault);
+
+  sync({ AQT_runninghub: "", UCP_runninghub: "" });
+  assert.equal(elements.AQT_runninghub.value, "");
+  assert.equal(elements.UCP_runninghub.value, "");
+});
+
+test("IndexedDB setItemImg tail phase preserves updated index, concurrent writes and deletions", async () => {
+  let storedMeta = {
+    md5_a: {
+      images: [{ uuid: "old-1", thumbnail_uuid: "t-old-1", date: 1000, size: 10, thumbnail_size: 4 }],
+      index: 0,
+      change: "old-tag",
+      video: "",
+      activeMode: "image"
+    }
+  };
+  const blobs = new Map();
+  const pendingTails = [];
+  let nextUuid = 0;
+  let now = 2000;
+  const FakeDate = class { getTime() { return ++now; } };
+  const sandbox = {
+    Date: FakeDate,
+    window: {},
+    extensionName: "test",
+    extension_settings: { test: { jiuguanchucun: "false", jiuguanStorage: {} } },
+    CryptoJS: { MD5: tag => ({ toString: () => `md5_${tag}` }) },
+    generateUUID: () => `u-${++nextUuid}`,
+    base64ToArrayBuffer: str => Uint8Array.from(Buffer.from(str, "base64")).buffer,
+    createThumbnailFromBuffer: async () => ({ arrayBuffer: async () => Uint8Array.of(1, 2, 3, 4, 5).buffer }),
+    createThumbnailFromVideo: async () => ({ arrayBuffer: async () => Uint8Array.of(1, 2).buffer }),
+    storeReadWrite: async rec => { blobs.set(rec.id, rec.data); },
+    // Return a fresh clone on every read (simulates disabled/expired metadataCache).
+    getMetadata: async () => JSON.parse(JSON.stringify(storedMeta)),
+    setMetadata: async next => { storedMeta = JSON.parse(JSON.stringify(next)); },
+    isTailEnabled: () => true,
+    tailStep: async () => {},
+    tailEnqueue: (_name, fn) => { pendingTails.push(fn); return pendingTails.length; },
+    scheduleSettingsSave: () => {},
+    flushSettingsSave: () => {},
+    updateStegoImage: async () => {},
+    console: { log() {}, error: assert.fail }
+  };
+  const setItemImg = runInNewContext(
+    section("async function getMergedAndSortedImages(", "function createThumbnailFromBuffer(") +
+    section("async function setItemImg(", "function awaitIdbRequest(") +
+    "setItemImg;",
+    sandbox
+  );
+
+  // Case 1 & 2: Redraw an existing tag, then simulate concurrent updates before tail runs.
+  await setItemImg("a", "data:image/png;base64,QUJD", { change: "new-tag" });
+  assert.equal(storedMeta.md5_a.images.length, 2);
+  assert.equal(storedMeta.md5_a.index, 1);
+  assert.equal(pendingTails.length, 1);
+
+  storedMeta.md5_b = {
+    images: [{ uuid: "other-1", date: 1500, size: 8, thumbnail_size: 3 }],
+    index: 0,
+    change: "other-tag",
+    video: "",
+    activeMode: "image"
+  };
+  storedMeta.md5_a.change = "edited-during-tail";
+
+  await pendingTails.shift()({ signal: null });
+  assert.equal(storedMeta.md5_a.index, 1);
+  assert.equal(storedMeta.md5_a.change, "edited-during-tail");
+  assert.equal(storedMeta.md5_a.images[1].thumbnail_size, 5);
+  assert.ok(storedMeta.md5_b);
+
+  // Case 3: Image deleted before its tail finishes must not be resurrected.
+  await setItemImg("a", "data:image/png;base64,REVF", { change: "third-tag" });
+  assert.equal(storedMeta.md5_a.images.length, 3);
+  const thirdUuid = storedMeta.md5_a.images[2].uuid;
+  storedMeta.md5_a.images = storedMeta.md5_a.images.filter(img => img.uuid !== thirdUuid);
+  storedMeta.md5_a.index = 1;
+
+  await pendingTails.shift()({ signal: null });
+  assert.equal(storedMeta.md5_a.images.length, 2);
+  assert.equal(storedMeta.md5_a.images.some(img => img.uuid === thirdUuid), false);
+  assert.equal(storedMeta.md5_a.index, 1);
+});
