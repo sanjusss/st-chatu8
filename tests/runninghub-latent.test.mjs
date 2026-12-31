@@ -386,3 +386,306 @@ test("IndexedDB setItemImg tail phase preserves updated index, concurrent writes
   assert.equal(storedMeta.md5_a.images.some(img => img.uuid === thirdUuid), false);
   assert.equal(storedMeta.md5_a.index, 1);
 });
+
+test("RunningHub fetch and retry helpers recover from Load failed, background suspension, and non-JSON create errors", async () => {
+  const listeners = new Set();
+  const doc = {
+    visibilityState: "visible",
+    addEventListener(type, fn) {
+      if (type === "visibilitychange") listeners.add(fn);
+    },
+    removeEventListener(type, fn) {
+      if (type === "visibilitychange") listeners.delete(fn);
+    },
+    setVisibility(state) {
+      this.visibilityState = state;
+      for (const fn of [...listeners]) fn();
+    }
+  };
+  let fetchImpl = async () => new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+  const helpers = runInNewContext(
+    section("async function runningHubFetch(", "async function runningHubCancelRemote(") +
+    "({ runningHubFetch, runningHubCreateWorkflowTask, runningHubReadWithRetry, formatRunningHubRetryMessage });",
+    {
+      fetch: (...args) => fetchImpl(...args),
+      AbortController,
+      Response,
+      TextDecoder,
+      setTimeout,
+      clearTimeout,
+      document: doc
+    }
+  );
+
+  // 1. Recover from WebKit "Load failed" (including mid-body stream drop) and preserve Content-Type.
+  let calls = 0;
+  fetchImpl = async () => {
+    calls++;
+    if (calls === 1) throw new TypeError("Load failed");
+    if (calls === 2) {
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "image/png" }),
+        arrayBuffer: async () => { throw new TypeError("Load failed"); }
+      };
+    }
+    return new Response(new Uint8Array([137, 80, 78, 71]), {
+      status: 200,
+      headers: { "content-type": "image/png" }
+    });
+  };
+  const retryLogs = [];
+  const res = await helpers.runningHubReadWithRetry(
+    () => helpers.runningHubFetch("https://cdn.example/out.png", { cache: "no-store" }, 5000),
+    {
+      delays: [1, 1],
+      maxAttempts: 4,
+      stage: "下载结果",
+      onRetry: (err, info) => retryLogs.push(helpers.formatRunningHubRetryMessage("[RunningHub]", err, info))
+    }
+  );
+  assert.equal(calls, 3);
+  assert.equal(retryLogs.length, 2);
+  assert.match(retryLogs[0], /\[下载结果\].*Load failed/);
+  const blob = await res.blob();
+  assert.equal(blob.type, "image/png");
+  assert.deepEqual(new Uint8Array(await blob.arrayBuffer()), new Uint8Array([137, 80, 78, 71]));
+
+  // 2. Unrecoverable 403/404 fails immediately without retrying.
+  let forbiddenCalls = 0;
+  fetchImpl = async () => {
+    forbiddenCalls++;
+    return new Response("expired", { status: 403 });
+  };
+  await assert.rejects(
+    helpers.runningHubReadWithRetry(
+      () => helpers.runningHubFetch("https://cdn.example/expired.png", {}, 5000),
+      { delays: [1, 1], maxAttempts: 4 }
+    ),
+    /RunningHub HTTP 403/
+  );
+  assert.equal(forbiddenCalls, 1);
+
+  // 3. Background suspension ("hidden") waits for visibilitychange instead of failing while suspended.
+  doc.visibilityState = "hidden";
+  let bgCalls = 0;
+  const bgEvents = [];
+  fetchImpl = async () => {
+    bgCalls++;
+    if (doc.visibilityState === "hidden") throw new TypeError("Load failed");
+    return new Response(JSON.stringify({ status: "SUCCESS" }), { status: 200 });
+  };
+  const bgPromise = helpers.runningHubReadWithRetry(
+    async () => (await helpers.runningHubFetch("https://www.runninghub.ai/openapi/v2/query", { method: "POST" }, 5000)).json(),
+    {
+      delays: [1],
+      maxAttempts: 2,
+      maxHiddenWaitMs: 5000,
+      stage: "轮询状态",
+      onRetry: (_err, info) => {
+        bgEvents.push(info);
+        if (info.waitingForVisible) {
+          setTimeout(() => doc.setVisibility("visible"), 5);
+        }
+      }
+    }
+  );
+  assert.deepEqual(await bgPromise, { status: "SUCCESS" });
+  assert.equal(bgCalls, 3);
+  assert.equal(bgEvents.some(info => info.waitingForVisible), true);
+  assert.equal(listeners.size, 0);
+
+  // 4. AbortSignal cancels immediately while waiting for visibilitychange and cleans up listener.
+  doc.visibilityState = "hidden";
+  const cancelController = new AbortController();
+  fetchImpl = async () => { throw new TypeError("Load failed"); };
+  await assert.rejects(
+    helpers.runningHubReadWithRetry(
+      () => helpers.runningHubFetch("https://cdn.example/out.png", { signal: cancelController.signal }, 5000),
+      {
+        signal: cancelController.signal,
+        delays: [1],
+        maxAttempts: 2,
+        maxHiddenWaitMs: 5000,
+        onRetry: (_err, info) => {
+          if (info.waitingForVisible) {
+            setTimeout(() => cancelController.abort(new Error("任务已取消")), 5);
+          }
+        }
+      }
+    ),
+    /任务已取消/
+  );
+  assert.equal(listeners.size, 0);
+  doc.visibilityState = "visible";
+
+  // 5. Create task helper keeps structured JSON errors (e.g. TASK_QUEUE_MAXED on HTTP 429) and turns HTML 502 into HTTP error.
+  fetchImpl = async () => new Response(JSON.stringify({ code: 421, msg: "TASK_QUEUE_MAXED" }), {
+    status: 429,
+    headers: { "content-type": "application/json" }
+  });
+  assert.deepEqual(
+    await helpers.runningHubCreateWorkflowTask("wf-1", "key", { nodeInfoList: [] }, undefined, 5000),
+    { code: 421, msg: "TASK_QUEUE_MAXED" }
+  );
+
+  fetchImpl = async () => new Response("<html>502 Bad Gateway</html>", { status: 502 });
+  await assert.rejects(
+    helpers.runningHubCreateWorkflowTask("wf-1", "key", { nodeInfoList: [] }, undefined, 5000),
+    /RunningHub HTTP 502/
+  );
+
+  // 6. Timeout produces clean timeout error even if underlying fetch rejects with AbortError.
+  fetchImpl = (_url, opts) => new Promise((_resolve, reject) => {
+    opts.signal.addEventListener("abort", () => reject(Object.assign(new Error("The operation was aborted."), { name: "AbortError" })), { once: true });
+  });
+  await assert.rejects(
+    helpers.runningHubFetch("https://cdn.example/slow.png", {}, 15),
+    /RunningHub 请求超时/
+  );
+});
+
+test("generateRunningHubImage retries output downloads on Load failed and tags error stages", async () => {
+  const imageSection = section("async function generateRunningHubImage(", "async function runninghubgenerate(");
+  const videoSection = section("async function generateRunningHubRefVideo(", "var UPLOAD_CACHE_EXPIRY_MS;");
+  assert.equal(imageSection.includes("await fetch(outputUrl"), false);
+  assert.equal(videoSection.includes("await fetch(outputUrl"), false);
+
+  const logs = [];
+  const toasts = [];
+  let leaseReleased = 0;
+  let downloadCalls = 0;
+  const runScenario = async (downloadHandler) => {
+    logs.length = 0;
+    toasts.length = 0;
+    leaseReleased = 0;
+    downloadCalls = 0;
+    const schedulerCode = section("async function runningHubFetch(", "async function runningHubCancelRemote(");
+    const fn = runInNewContext(
+      schedulerCode + "\n" +
+      imageSection.replace("sleep(2e3)", "sleep(1)")
+        .replace(/runningHubReadWithRetry\(/g, "runningHubReadWithRetryFast(") +
+      "\nfunction runningHubReadWithRetryFast(op, opts = {}) { return runningHubReadWithRetry(op, { ...opts, delays: [1, 1], maxAttempts: 3 }); }\ngenerateRunningHubImage;",
+      {
+        fetch: async (url) => {
+          if (url.includes("/openapi/v2/run/workflow/")) {
+            return new Response(JSON.stringify({ taskId: "rh-task-1" }), { status: 200 });
+          }
+          if (url.includes("/openapi/v2/query")) {
+            return new Response(JSON.stringify({
+              status: "SUCCESS",
+              results: [{ url: "https://cdn.example/result.png", outputType: "png", nodeId: "11" }],
+              taskCostTime: 5,
+              consumeCoins: 1
+            }), { status: 200 });
+          }
+          downloadCalls++;
+          return downloadHandler(downloadCalls);
+        },
+        AbortController,
+        Response,
+        Blob,
+        TextDecoder,
+        FileReader: class {
+          readAsDataURL() {
+            this.result = "data:image/png;base64,iVBORw0KGgo=";
+            queueMicrotask(() => this.onloadend?.());
+          }
+        },
+        Date,
+        setTimeout,
+        clearTimeout,
+        performance,
+        console: { log() {}, warn() {}, error() {} },
+        TaskType: { RUNNINGHUB_IMG: "img", RUNNINGHUB_REF2VID: "ref2vid", RUNNINGHUB_IMG2VID: "img2vid" },
+        TaskStatus: { QUEUED: "queued" },
+        extensionName: "test",
+        extension_settings53: {
+          test: {
+            runninghub_apiKey: "key-1",
+            runninghub_workerid: "default",
+            runninghub_workflowId: "wf-1",
+            runninghub_worker: "{}",
+            runninghub_seed: "-1",
+            runninghub_width: "1024",
+            runninghub_height: "1024",
+            convertToJpegStorage: "false"
+          }
+        },
+        getChatCharacters: () => ({}),
+        clearLog: () => {},
+        addLog: msg => logs.push(msg),
+        taskQueue: {
+          addTask: () => "local-task-1",
+          isTaskInQueue: () => true,
+          updateStatus: () => {},
+          updateName: () => {},
+          completeTask: () => {}
+        },
+        currentTaskId3: null,
+        isPluginToastDisabled: () => false,
+        toastr: { info() {}, success: m => toasts.push(m), warning: m => toasts.push(m), error: m => toasts.push(m) },
+        extractAndStripPromptSize: text => ({ matched: false, text }),
+        expandGenerationPrompts: async (link, change) => ({ link, change, negatives: "" }),
+        getRandomYusheId: () => "default",
+        resolvePromptTriggers: prompt => ({
+          cleanedPrompt: prompt,
+          effectivePresetLabel: "default",
+          fixedPrompt: "",
+          fixedPrompt_end: "",
+          negativePrompt: "",
+          isRandomHit: false,
+          triggerSummaryText: ""
+        }),
+        applyChannelParamOverrides: settings => ({ settings, hasOverride: false, explicitKeys: new Set(), overriddenKeys: new Set(), summaryText: "" }),
+        prompt_replace: async p => ({ modifiedPrompt: p, insertions: [] }),
+        zhengmian: async (_a, p) => p,
+        fumian: async () => "",
+        buildRunningHubWorkflow: () => ({ promptObj: {}, seedUsed: 123, fixedSeed: false }),
+        buildGenParams: (_ch, p) => p,
+        eventSource24: { on() {}, off() {} },
+        latentNodeIds: () => [],
+        checkLatentDecoder: () => {},
+        extractNodeInfoListFromWorkflow: () => [],
+        bindLatentSeed: () => null,
+        acquireRunningHubKey: async () => ({
+          apiKey: "key-1",
+          setRemoteTaskId() {},
+          isCancelled: () => false,
+          releaseKey: () => { leaseReleased++; }
+        }),
+        formatRunningHubApiError: () => "api error",
+        sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
+        chooseOutput: results => results[0],
+        isLatent: () => false,
+        recordImageGeneration: () => {},
+        invalidateBalanceCache: () => {},
+        recordKeyConsumption: () => {}
+      }
+    );
+    return fn({ prompt: "cat", width: 1024, height: 1024, change: "" });
+  };
+
+  // Case A: Download fails twice with WebKit "Load failed" then succeeds on attempt 3.
+  const ok = await runScenario(attempt => {
+    if (attempt < 3) throw new TypeError("Load failed");
+    return new Response(new Uint8Array([137, 80, 78, 71]), {
+      status: 200,
+      headers: { "content-type": "image/png" }
+    });
+  });
+  assert.equal(downloadCalls, 3);
+  assert.equal(leaseReleased, 1);
+  assert.equal(ok.image, "data:image/png;base64,iVBORw0KGgo=");
+  assert.ok(logs.some(line => line.includes("[下载结果]") && line.includes("Load failed") && line.includes("重试")));
+
+  // Case B: Persistent download failure surfaces stage-tagged error and still releases key lease.
+  await assert.rejects(
+    runScenario(() => { throw new TypeError("Load failed"); }),
+    /^Error: \[下载结果\] Load failed$|\[下载结果\] Load failed/
+  );
+  assert.equal(downloadCalls, 3);
+  assert.equal(leaseReleased, 1);
+  assert.ok(logs.some(line => line.includes("[RunningHub 错误] [下载结果] Load failed")));
+});

@@ -1,9 +1,9 @@
 # SillyTavern 文生图 (st-chatu8)
 
 **作者:** 从前跟你一样
-**版本:** 4.0.1 （sanjusss 分支）
+**版本:** 4.0.2 （sanjusss 分支）
 
-> 2026-12-30 由 sanjusss <8220722+sanjusss@users.noreply.github.com> 修改。重构设置面板，新增按会话保存的角色管理、设置搜索及 RunningHub Anima LATENT 本地解码，修复 RunningHub 质量预设界面回填与 IndexedDB 尾队列元数据覆写。沿用 [Aladdin Free Public License v9](LICENSE)。
+> 2026-12-31 由 sanjusss <8220722+sanjusss@users.noreply.github.com> 修改。重构设置面板，新增按会话保存的角色管理、设置搜索及 RunningHub Anima LATENT 本地解码，修复 RunningHub 质量预设界面回填与 IndexedDB 尾队列元数据覆写，并增强 RunningHub 轮询/下载自动重试与后台切回恢复。沿用 [Aladdin Free Public License v9](LICENSE)。
 
 这是适用于 SillyTavern 和 TauriTavern 的第三方文生图插件。可选择 Stable Diffusion、NovelAI、ComfyUI、RunningHub 或 Banana / Grok。
 

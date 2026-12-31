@@ -1,9 +1,9 @@
 /**
  * ====================================================
  * st-chatu8 (智绘姬) - SillyTavern 文生图扩展
- * 修改：sanjusss <8220722+sanjusss@users.noreply.github.com>，2026-12-30
+ * 修改：sanjusss <8220722+sanjusss@users.noreply.github.com>，2026-12-31
  * 支持 RunningHub Anima LATENT 本地解码和移动端省电模式，修复手动重画与页面恢复，更新来源指向本 fork。
- * 重构设置导航、移动端交互及角色管理，角色库和引用按会话独立保存；修复 RunningHub 质量预设界面回填与 IndexedDB 尾队列元数据覆写。
+ * 重构设置导航、移动端交互及角色管理，角色库和引用按会话独立保存；修复 RunningHub 质量预设界面回填与 IndexedDB 尾队列元数据覆写，增强 RunningHub 下载/轮询自动重试与后台恢复。
  * Copyright (C) 从前跟你一样 (github.com/damoshen123)
  *
  * 【授权声明】
@@ -44556,15 +44556,20 @@ var init_imageGenStats = __esm({
 
 // utils/runninghubScheduler.js
 async function runningHubFetch(url, options = {}, timeoutMs = 6e4) {
+  const { allowHttpError = false, ...fetchOptions } = options || {};
   const controller = new AbortController();
-  const abort = () => controller.abort(options.signal?.reason);
-  if (options.signal?.aborted) abort();
-  else options.signal?.addEventListener("abort", abort, { once: true });
-  const timer = setTimeout(() => controller.abort(new Error("RunningHub \u8BF7\u6C42\u8D85\u65F6")), timeoutMs);
+  let timedOut = false;
+  const abort = () => controller.abort(fetchOptions.signal?.reason);
+  if (fetchOptions.signal?.aborted) abort();
+  else fetchOptions.signal?.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort(new Error("RunningHub \u8BF7\u6C42\u8D85\u65F6"));
+  }, timeoutMs);
   try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
+    const response = await fetch(url, { ...fetchOptions, signal: controller.signal });
     const body = await response.arrayBuffer();
-    if (!response.ok) {
+    if (!response.ok && !allowHttpError) {
       let detail = "";
       try {
         const data = JSON.parse(new TextDecoder().decode(body));
@@ -44575,32 +44580,159 @@ async function runningHubFetch(url, options = {}, timeoutMs = 6e4) {
       error.status = response.status;
       throw error;
     }
-    return new Response(body, { status: response.status, headers: response.headers });
+    const isNullBodyStatus = response.status === 204 || response.status === 205 || response.status === 304;
+    return new Response(isNullBodyStatus ? null : body, { status: response.status, headers: response.headers });
+  } catch (err) {
+    if (timedOut && !fetchOptions.signal?.aborted) {
+      throw new Error("RunningHub \u8BF7\u6C42\u8D85\u65F6");
+    }
+    throw err;
   } finally {
     clearTimeout(timer);
-    options.signal?.removeEventListener("abort", abort);
+    fetchOptions.signal?.removeEventListener("abort", abort);
   }
 }
-async function runningHubReadWithRetry(operation, { signal, maxAttempts = 4 } = {}) {
-  const delays = [1e3, 2e3, 4e3];
+async function runningHubCreateWorkflowTask(workflowId, apiKey, payload, signal, timeoutMs = 3e4) {
+  const createRes = await runningHubFetch(`https://www.runninghub.ai/openapi/v2/run/workflow/${workflowId}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${apiKey}`
+    },
+    body: JSON.stringify(payload),
+    signal,
+    allowHttpError: true
+  }, timeoutMs);
+  let createData;
+  try {
+    createData = await createRes.json();
+  } catch (_) {
+    if (!createRes.ok) {
+      const error = new Error(`RunningHub HTTP ${createRes.status}`);
+      error.status = createRes.status;
+      throw error;
+    }
+    throw new Error("RunningHub \u521B\u5EFA\u4EFB\u52A1\u8FD4\u56DE\u4E86\u65E0\u6548\u54CD\u5E94");
+  }
+  if (!createRes.ok && (!createData || typeof createData !== "object" || !createData.taskId && !createData.errorCode && !createData.code && !createData.errorMessage && !createData.msg)) {
+    const error = new Error(`RunningHub HTTP ${createRes.status}`);
+    error.status = createRes.status;
+    throw error;
+  }
+  return createData;
+}
+function formatRunningHubRetryMessage(prefix, error, info = {}) {
+  const stageText = info.stage ? `[${info.stage}] ` : "";
+  const msg = typeof error?.message === "string" && error.message ? error.message : String(error);
+  if (info.waitingForVisible) {
+    return `${prefix} ${stageText}\u9875\u9762\u5904\u4E8E\u540E\u53F0\uFF0C\u7B49\u5F85\u56DE\u5230\u524D\u53F0\u540E\u7EE7\u7EED\u91CD\u8BD5 (${msg})...`;
+  }
+  const delaySec = info.delayMs % 1e3 === 0 ? String(info.delayMs / 1e3) : (info.delayMs / 1e3).toFixed(1);
+  return `${prefix} ${stageText}\u8BF7\u6C42\u5F02\u5E38 (${msg})\uFF0C${delaySec} \u79D2\u540E\u7B2C ${info.attempt}/${Math.max(1, info.maxAttempts - 1)} \u6B21\u91CD\u8BD5...`;
+}
+function waitForRunningHubRetryDelay(delayMs, signal, { wakeOnVisible = false } = {}) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason || new Error("\u4EFB\u52A1\u5DF2\u53D6\u6D88"));
+      return;
+    }
+    let settled = false;
+    let timer = null;
+    const cleanup = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      signal?.removeEventListener("abort", onAbort);
+      if (wakeOnVisible && typeof document !== "undefined" && typeof document.removeEventListener === "function") {
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
+    };
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve();
+    };
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(signal.reason || new Error("\u4EFB\u52A1\u5DF2\u53D6\u6D88"));
+    };
+    const onVisibility = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "hidden") {
+        done();
+      }
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (wakeOnVisible && typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      if (document.visibilityState !== "hidden") {
+        done();
+        return;
+      }
+      document.addEventListener("visibilitychange", onVisibility);
+    }
+    timer = setTimeout(done, delayMs);
+  });
+}
+async function runningHubReadWithRetry(operation, {
+  signal,
+  maxAttempts = 6,
+  delays = [1e3, 2e3, 3e3, 5e3, 8e3],
+  maxHiddenWaitMs = 6e5,
+  stage = "",
+  onRetry = null
+} = {}) {
+  let waitedForVisible = false;
+  let delayIndex = 0;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     if (signal?.aborted) throw signal.reason || new Error("\u4EFB\u52A1\u5DF2\u53D6\u6D88");
     try {
       return await operation();
     } catch (error) {
-      const status = Number(error.status);
+      const status = Number(error?.status);
       const isUnrecoverableAuth = status >= 400 && status < 500 && ![408, 429].includes(status);
-      if (signal?.aborted || attempt + 1 >= maxAttempts || isUnrecoverableAuth) {
+      if (signal?.aborted || isUnrecoverableAuth) {
         throw error;
       }
-      const delayMs = delays[attempt] || 4e3;
-      await new Promise((resolve, reject) => {
-        const t = setTimeout(resolve, delayMs);
-        signal?.addEventListener("abort", () => {
-          clearTimeout(t);
-          reject(signal.reason || new Error("\u4EFB\u52A1\u5DF2\u53D6\u6D88"));
-        }, { once: true });
-      });
+      const isHidden = typeof document !== "undefined" && document.visibilityState === "hidden" && typeof document.addEventListener === "function";
+      if (attempt + 1 >= maxAttempts) {
+        if (isHidden && !waitedForVisible && maxHiddenWaitMs > 0) {
+          waitedForVisible = true;
+          try {
+            onRetry?.(error, {
+              attempt: attempt + 1,
+              maxAttempts,
+              delayMs: maxHiddenWaitMs,
+              hidden: true,
+              waitingForVisible: true,
+              stage
+            });
+          } catch (_) {
+          }
+          await waitForRunningHubRetryDelay(maxHiddenWaitMs, signal, { wakeOnVisible: true });
+          const postVisibleAttempts = Math.min(maxAttempts, 3);
+          attempt = maxAttempts - postVisibleAttempts - 1;
+          delayIndex = 0;
+          continue;
+        }
+        throw error;
+      }
+      const delayMs = delays[delayIndex] ?? delays[delays.length - 1] ?? 4e3;
+      delayIndex++;
+      try {
+        onRetry?.(error, {
+          attempt: attempt + 1,
+          maxAttempts,
+          delayMs,
+          hidden: isHidden,
+          waitingForVisible: false,
+          stage
+        });
+      } catch (_) {
+      }
+      await waitForRunningHubRetryDelay(delayMs, signal, { wakeOnVisible: isHidden });
     }
   }
 }
@@ -49362,6 +49494,7 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
   let runTaskId = null;
   let isRetry = false;
   let maxedRetryCount = 0;
+  let currentStage = "";
   try {
     const latentIds = isVideoTask ? [] : latentNodeIds(promptObj);
     // Check WebView support before requesting a paid SaveLatent job.
@@ -49376,6 +49509,7 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
         addLog("\u6B63\u5F0F\u8BF7\u6C42\u524D\u68C0\u6D4B\u5230\u4EFB\u52A1\u5DF2\u88AB\u53D6\u6D88\u3002");
         throw new Error("\u4EFB\u52A1\u5DF2\u53D6\u6D88");
       }
+      currentStage = "\u5206\u914D Key";
       addLog(`[RunningHub] \u6B63\u5728\u4ECE Key \u6C60\u5206\u914D\u7A7A\u95F2\u4E14\u6709\u4F59\u989D\u7684 API Key (\u4F18\u5148\u7EA7: ${isRetry ? "\u9AD8" : "\u666E\u901A"})...`);
       keyLease = await acquireRunningHubKey({
         taskId,
@@ -49385,6 +49519,7 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
       });
       apiKey = keyLease.apiKey;
       taskQueue.updateStatus(taskId, "running");
+      currentStage = "\u63D0\u4EA4\u4EFB\u52A1";
       addLog(`[RunningHub v2] \u63D0\u53D6\u5230 ${nodeInfoList.length} \u4E2A\u8986\u76D6\u53C2\u6570: ${nodeInfoList.map((n) => `${n.nodeId}.${n.fieldName}`).join(", ")}`);
       addLog(`[RunningHub v2] \u6B63\u5728\u53D1\u8D77\u4EFB\u52A1\u8BF7\u6C42 (Workflow ID: ${effectiveWorkflowId})...`);
       const payload = {
@@ -49401,16 +49536,7 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
           payload.retainSeconds = retain;
         }
       }
-      const createRes = await fetch(`https://www.runninghub.ai/openapi/v2/run/workflow/${effectiveWorkflowId}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${apiKey}`
-        },
-        body: JSON.stringify(payload),
-        signal: abortSignal
-      });
-      const createData = await createRes.json();
+      const createData = await runningHubCreateWorkflowTask(effectiveWorkflowId, apiKey, payload, abortSignal, 3e4);
       if (createData.taskId) {
         runTaskId = createData.taskId;
         if (keyLease && typeof keyLease.setRemoteTaskId === "function") {
@@ -49446,6 +49572,7 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
     let outputItem;
     let rhTaskCostTime = null;
     let rhConsumeCoins = null;
+    currentStage = "\u8F6E\u8BE2\u72B6\u6001";
     while (true) {
       await sleep(2e3);
       if (!taskQueue.isTaskInQueue(taskId) || abortSignal.aborted) {
@@ -49463,7 +49590,11 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
           signal: abortSignal
         }, 15e3);
         return await statRes.json();
-      }, { signal: abortSignal });
+      }, {
+        signal: abortSignal,
+        stage: "\u8F6E\u8BE2\u72B6\u6001",
+        onRetry: (err, info) => addLog(formatRunningHubRetryMessage("[RunningHub v2]", err, info))
+      });
       const status = statData.status;
       if (status === "SUCCESS") {
         addLog("[RunningHub v2] \u4EFB\u52A1\u6267\u884C\u6210\u529F\uFF0C\u6B63\u5728\u89E3\u6790\u8F93\u51FA\u7ED3\u679C...");
@@ -49493,9 +49624,16 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
         throw new Error("RunningHub \u4EFB\u52A1\u6267\u884C\u8D85\u65F6 (10\u5206\u949F)");
       }
     }
+    currentStage = "\u4E0B\u8F7D\u7ED3\u679C";
     addLog(`[RunningHub] \u6B63\u5728\u4E0B\u8F7D\u751F\u6210\u7684\u6587\u4EF6...`);
-    const fileRes = await fetch(outputUrl, { signal: abortSignal, cache: "no-store" });
-    if (!fileRes.ok) throw new Error(`RunningHub 下载失败 (HTTP ${fileRes.status})`);
+    const fileRes = await runningHubReadWithRetry(
+      () => runningHubFetch(outputUrl, { signal: abortSignal, cache: "no-store" }, 12e4),
+      {
+        signal: abortSignal,
+        stage: "\u4E0B\u8F7D\u7ED3\u679C",
+        onRetry: (err, info) => addLog(formatRunningHubRetryMessage("[RunningHub]", err, info))
+      }
+    );
     const fileBlob = await fileRes.blob();
     const arrayBuffer = await fileBlob.arrayBuffer();
     let finalImageData = null;
@@ -49507,6 +49645,7 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
     let fileSeed;
     const isZip = outputUrl.toLowerCase().includes(".zip") || fileBlob.type.includes("zip") || fileBlob.type.includes("octet-stream");
     if (!latent && isZip) {
+      currentStage = "\u89E3\u538B\u7ED3\u679C";
       const extracted = await extractLargestMediaFromZip(arrayBuffer);
       finalImageData = extracted.dataUrl;
       isVideo = extracted.isVideo;
@@ -49514,6 +49653,7 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
     } else {
       let processedBlob = fileBlob;
       if (latent) {
+        currentStage = "\u672C\u5730\u89E3\u7801";
         keyLease.releaseKey();
         keyLease = null;
         const mode = latentMode(settings3.runninghub_latent_mode, isIOS());
@@ -49599,15 +49739,24 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
       consumeCoins: rhConsumeCoins
     };
   } catch (err) {
-    const rawMessage = err instanceof Error ? err.message : String(err);
-    if (rawMessage !== "\u4EFB\u52A1\u5DF2\u53D6\u6D88") {
+    const rawMessage = typeof err?.message === "string" && err.message ? err.message : String(err);
+    const isCancelled = rawMessage === "\u4EFB\u52A1\u5DF2\u53D6\u6D88";
+    const stagePrefix = currentStage && !isCancelled && !rawMessage.startsWith(`[${currentStage}]`) ? `[${currentStage}] ` : "";
+    const displayMessage = `${stagePrefix}${rawMessage}`;
+    if (!isCancelled) {
       taskQueue.completeTask(taskId, false);
       recordImageGeneration("runninghub", false);
-      toastr.error(`RunningHub \u751F\u56FE\u5931\u8D25: ${rawMessage}`);
+      toastr.error(`RunningHub \u751F\u56FE\u5931\u8D25: ${displayMessage}`);
     }
     currentTaskId3 = null;
-    addLog(`[RunningHub \u9519\u8BEF] ${rawMessage}`);
+    addLog(`[RunningHub \u9519\u8BEF] ${displayMessage}`);
     console.error("[RunningHub \u9519\u8BEF]", err);
+    if (stagePrefix) {
+      const wrapped = new Error(displayMessage);
+      if (err && typeof err === "object" && err.status != null) wrapped.status = err.status;
+      wrapped.cause = err;
+      throw wrapped;
+    }
     throw err;
   } finally {
     if (eventSource24 && typeof eventSource24.off === "function") {
@@ -50542,11 +50691,13 @@ async function generateRunningHubRefVideo({ prompt: rawPrompt, width: Xwidth, he
   let runTaskId = null;
   let isRetry = false;
   let maxedRetryCount = 0;
+  let currentStage = "";
   try {
     while (true) {
       if (!taskQueue.isTaskInQueue(taskId) || abortSignal.aborted) {
         throw new Error("\u4EFB\u52A1\u5DF2\u53D6\u6D88");
       }
+      currentStage = "\u5206\u914D Key";
       addLog(`[RunningHubVideo] \u6B63\u5728\u4ECE Key \u6C60\u5206\u914D\u7A7A\u95F2\u4E14\u6709\u4F59\u989D\u7684 API Key (\u4F18\u5148\u7EA7: ${isRetry ? "\u9AD8" : "\u666E\u901A"})...`);
       keyLease = await acquireRunningHubKey({
         taskId,
@@ -50556,6 +50707,7 @@ async function generateRunningHubRefVideo({ prompt: rawPrompt, width: Xwidth, he
       });
       apiKey = keyLease.apiKey;
       taskQueue.updateStatus(taskId, "running");
+      currentStage = "\u63D0\u4EA4\u4EFB\u52A1";
       const nodeInfoList = extractNodeInfoListFromWorkflow(targetWorkerJson, promptObj);
       addLog(`[RunningHubRefVideo v2] \u63D0\u53D6\u5230 ${nodeInfoList.length} \u4E2A\u8986\u76D6\u53C2\u6570: ${nodeInfoList.map((n) => `${n.nodeId}.${n.fieldName}`).join(", ")}`);
       addLog(`[RunningHubRefVideo v2] \u53D1\u8D77\u4EFB\u52A1\u8BF7\u6C42 (Workflow ID: ${targetWorkflowId})...`);
@@ -50573,16 +50725,7 @@ async function generateRunningHubRefVideo({ prompt: rawPrompt, width: Xwidth, he
           payload.retainSeconds = retain;
         }
       }
-      const createRes = await fetch(`https://www.runninghub.ai/openapi/v2/run/workflow/${targetWorkflowId}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${apiKey}`
-        },
-        body: JSON.stringify(payload),
-        signal: abortSignal
-      });
-      const createData = await createRes.json();
+      const createData = await runningHubCreateWorkflowTask(targetWorkflowId, apiKey, payload, abortSignal, 3e4);
       if (createData.taskId) {
         runTaskId = createData.taskId;
         if (keyLease && typeof keyLease.setRemoteTaskId === "function") {
@@ -50617,6 +50760,7 @@ async function generateRunningHubRefVideo({ prompt: rawPrompt, width: Xwidth, he
     let outputUrl = null;
     let rhTaskCostTime = null;
     let rhConsumeCoins = null;
+    currentStage = "\u8F6E\u8BE2\u72B6\u6001";
     while (true) {
       await sleep(3e3);
       if (!taskQueue.isTaskInQueue(taskId) || abortSignal.aborted) {
@@ -50633,7 +50777,11 @@ async function generateRunningHubRefVideo({ prompt: rawPrompt, width: Xwidth, he
           signal: abortSignal
         }, 15e3);
         return await statRes.json();
-      }, { signal: abortSignal });
+      }, {
+        signal: abortSignal,
+        stage: "\u8F6E\u8BE2\u72B6\u6001",
+        onRetry: (err, info) => addLog(formatRunningHubRetryMessage("[RunningHubRefVideo v2]", err, info))
+      });
       const status = statData.status;
       if (status === "SUCCESS") {
         addLog("[RunningHubRefVideo v2] \u4EFB\u52A1\u6267\u884C\u6210\u529F\uFF0C\u6B63\u5728\u83B7\u53D6\u8F93\u51FA...");
@@ -50661,8 +50809,16 @@ async function generateRunningHubRefVideo({ prompt: rawPrompt, width: Xwidth, he
         throw new Error("RunningHub \u89C6\u9891\u751F\u6210\u8D85\u65F6 (15\u5206\u949F)");
       }
     }
+    currentStage = "\u4E0B\u8F7D\u7ED3\u679C";
     addLog(`[RunningHubRefVideo] \u6B63\u5728\u4E0B\u8F7D\u751F\u6210\u7684\u6587\u4EF6...`);
-    const fileRes = await fetch(outputUrl);
+    const fileRes = await runningHubReadWithRetry(
+      () => runningHubFetch(outputUrl, { signal: abortSignal, cache: "no-store" }, 18e4),
+      {
+        signal: abortSignal,
+        stage: "\u4E0B\u8F7D\u7ED3\u679C",
+        onRetry: (err, info) => addLog(formatRunningHubRetryMessage("[RunningHubRefVideo]", err, info))
+      }
+    );
     const fileBlob = await fileRes.blob();
     const arrayBuffer = await fileBlob.arrayBuffer();
     let finalMediaData = null;
@@ -50718,14 +50874,23 @@ async function generateRunningHubRefVideo({ prompt: rawPrompt, width: Xwidth, he
       consumeCoins: rhConsumeCoins
     };
   } catch (err) {
-    const rawMessage = err instanceof Error ? err.message : String(err);
-    if (rawMessage !== "\u4EFB\u52A1\u5DF2\u53D6\u6D88") {
+    const rawMessage = typeof err?.message === "string" && err.message ? err.message : String(err);
+    const isCancelled = rawMessage === "\u4EFB\u52A1\u5DF2\u53D6\u6D88";
+    const stagePrefix = currentStage && !isCancelled && !rawMessage.startsWith(`[${currentStage}]`) ? `[${currentStage}] ` : "";
+    const displayMessage = `${stagePrefix}${rawMessage}`;
+    if (!isCancelled) {
       taskQueue.completeTask(taskId, false);
       recordImageGeneration("runninghub", false);
-      toastr.error(`RunningHub \u89C6\u9891\u751F\u6210\u5931\u8D25: ${rawMessage}`);
+      toastr.error(`RunningHub \u89C6\u9891\u751F\u6210\u5931\u8D25: ${displayMessage}`);
     }
-    addLog(`[RunningHubRefVideo \u9519\u8BEF] ${rawMessage}`);
+    addLog(`[RunningHubRefVideo \u9519\u8BEF] ${displayMessage}`);
     console.error("[RunningHubRefVideo \u9519\u8BEF]", err);
+    if (stagePrefix) {
+      const wrapped = new Error(displayMessage);
+      if (err && typeof err === "object" && err.status != null) wrapped.status = err.status;
+      wrapped.cause = err;
+      throw wrapped;
+    }
     throw err;
   } finally {
     if (eventSource25 && typeof eventSource25.off === "function") {
@@ -50806,16 +50971,7 @@ async function executeRunningHubVideoDirectTest({
         payload.retainSeconds = retain;
       }
     }
-    const createRes = await fetch(`https://www.runninghub.ai/openapi/v2/run/workflow/${workflowId}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${apiKey}`
-      },
-      body: JSON.stringify(payload),
-      signal: abortSignal
-    });
-    const createData = await createRes.json();
+    const createData = await runningHubCreateWorkflowTask(workflowId, apiKey, payload, abortSignal, 3e4);
     if (!createData.taskId) {
       const errDetail = formatRunningHubApiError({ ...createData, _workflowId: workflowId }, "\u521B\u5EFA RunningHub \u751F\u6210\u4EFB\u52A1\u5931\u8D25");
       throw new Error(errDetail);
@@ -50847,7 +51003,11 @@ async function executeRunningHubVideoDirectTest({
           signal: abortSignal
         }, 15e3);
         return await statRes.json();
-      }, { signal: abortSignal });
+      }, {
+        signal: abortSignal,
+        stage: "\u8F6E\u8BE2\u72B6\u6001",
+        onRetry: (err, info) => notify(formatRunningHubRetryMessage("[RunningHubVideo v2]", err, info))
+      });
       const status = statData.status;
       if (status === "SUCCESS") {
         notify("\u4E91\u7AEF\u751F\u6210\u6210\u529F\uFF01\u6B63\u5728\u83B7\u53D6\u8F93\u51FA\u89C6\u9891\u94FE\u63A5...");
@@ -50875,7 +51035,14 @@ async function executeRunningHubVideoDirectTest({
         throw new Error("\u89C6\u9891\u751F\u6210\u8D85\u65F6 (\u5DF2\u7B49\u5F8515\u5206\u949F)");
       }
     }
-    const fileRes = await fetch(outputUrl, { signal: abortSignal });
+    const fileRes = await runningHubReadWithRetry(
+      () => runningHubFetch(outputUrl, { signal: abortSignal, cache: "no-store" }, 18e4),
+      {
+        signal: abortSignal,
+        stage: "\u4E0B\u8F7D\u7ED3\u679C",
+        onRetry: (err, info) => notify(formatRunningHubRetryMessage("[RunningHubVideo]", err, info))
+      }
+    );
     const fileBlob = await fileRes.blob();
     const arrayBuffer = await fileBlob.arrayBuffer();
     let finalMediaData = null;
