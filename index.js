@@ -2,7 +2,7 @@
  * ====================================================
  * st-chatu8 (智绘姬) - SillyTavern 文生图扩展
  * 修改：sanjusss <8220722+sanjusss@users.noreply.github.com>，2026-12-31
- * 支持 RunningHub Anima LATENT 本地解码和移动端省电模式，修复手动重画与页面恢复，更新来源指向本 fork。
+ * 支持 RunningHub Anima / MiniMax-H3 LATENT 省电本地解码，修复手动重画与页面恢复，更新来源指向本 fork。
  * 重构设置导航、移动端交互及角色管理，角色库和引用按会话独立保存；修复 RunningHub 质量预设界面回填与 IndexedDB 尾队列元数据覆写，增强 RunningHub 下载/轮询自动重试与后台恢复。
  * Copyright (C) 从前跟你一样 (github.com/damoshen123)
  *
@@ -23,7 +23,7 @@ import { collectPresets, readPresets, transferMedia } from "./character-transfer
 import { bindSettingsPanel } from "./settings-panel.js";
 import { createCharacterStore, createChatCharacters, globalSettingsOnly, presetTypes, renameOrRemove } from "./chat-characters.js";
 import { bindCharacterEditor, chooseCharacterExport, showPresetPhotos } from "./character-editor.js";
-import { bindLatentSeed, bindLatentTest, checkLatentDecoder, chooseOutput, decodeLatent, isLatent, latentMode, latentNodeIds, nextLatentSeed } from "./runninghub-latent.js";
+import { bindLatentSeed, bindLatentTest, checkLatentDecoder, chooseOutput, decodeLatent, isLatent, latentCanvasSize, latentNodeIds, nextLatentSeed } from "./runninghub-latent.js";
 import { saveSettingsDebounced as saveSettingsDebounced2 } from "../../../../script.js";
 import { extension_settings } from "../../../extensions.js";
 import { saveSettingsDebounced as saveSettingsDebounced3 } from "../../../../script.js";
@@ -2480,7 +2480,6 @@ var init_config = __esm({
       runninghub_workflowId: "",
       runninghub_instance_type: "default",
       runninghub_retain_seconds: "",
-      runninghub_latent_mode: "auto",
       runninghub_model: "",
       runninghub_sampler_name: "euler",
       runninghub_vae: "",
@@ -14183,6 +14182,7 @@ function sanitizeChannelBoundParams(channel, rawParams) {
   for (const [k, v] of Object.entries(rawParams)) {
     if (FORBIDDEN_CHANNEL_OVERRIDE_KEYS.has(k)) continue;
     if (!schemaMap[k]) continue;
+    if (schemaMap[k].type === "size_preset" && String(v) === "custom") continue;
     if (isEmptyIgnoredChannelParam(k, v)) continue;
     if (isPlaceholderChannelParamValue(v)) continue;
     clean[k] = normalizeChannelParamValue(channel, k, v);
@@ -15694,7 +15694,6 @@ var init_promptTrigger = __esm({
       "runninghub_apiKey",
       "runninghub_instance_type",
       "runninghub_retain_seconds",
-      "runninghub_latent_mode",
       "__proto__",
       "constructor",
       "prototype"
@@ -49140,8 +49139,9 @@ function buildRunningHubWorkflow(rawJson, promptText, negativeText, genSettings)
   if (!fixedSeed) {
     seed = latentNodeIds(rawTplObj).length ? nextLatentSeed() : Math.floor(Math.random() * 9007199254740991);
   }
-  const width = genSettings.width || 1024;
-  const height = genSettings.height || 1024;
+  const canvas = latentCanvasSize(rawTplObj, genSettings.width || 1024, genSettings.height || 1024);
+  const width = canvas.width;
+  const height = canvas.height;
   jsonStr = jsonStr.replace(/"%width%"/g, width).replace(/%width%/g, width);
   jsonStr = jsonStr.replace(/"%宽度%"/g, width).replace(/%宽度%/g, width);
   jsonStr = jsonStr.replace(/"%height%"/g, height).replace(/%height%/g, height);
@@ -49234,7 +49234,7 @@ function buildRunningHubWorkflow(rawJson, promptText, negativeText, genSettings)
       }
     }
   }
-  return { promptObj, seedUsed: seed, fixedSeed };
+  return { promptObj, seedUsed: seed, fixedSeed, canvasWidth: width, canvasHeight: height, canvasScaled: canvas.scaled };
 }
 function extractNodeInfoListFromWorkflow(rawJson, promptObj) {
   const nodeInfoList = [];
@@ -49326,17 +49326,17 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
   let workflowCategoryName = "\u4E3B\u5DE5\u4F5C\u6D41";
   let targetWorkerid = settings3.runninghub_workerid;
   let targetWorkflowId = settings3.runninghub_workflow_ids?.[targetWorkerid] || settings3.runninghub_workflowId;
-  let targetWorkerJson = settings3.runninghub_worker || settings3.runninghub_workers?.[targetWorkerid] || "{}";
+  let targetWorkerJson = settings3.runninghub_workers?.[targetWorkerid] || settings3.runninghub_worker || "{}";
   if (taskType === TaskType.RUNNINGHUB_REF2VID) {
     workflowCategoryName = "\u53C2\u8003\u751F\u89C6\u9891\u5DE5\u4F5C\u6D41";
     targetWorkerid = settings3.runninghub_ref2vid_workerid || targetWorkerid;
     targetWorkflowId = settings3.runninghub_workflow_ids?.[targetWorkerid] || settings3.runninghub_ref2vid_workflowId || targetWorkflowId;
-    targetWorkerJson = settings3.runninghub_ref2vid_worker || settings3.runninghub_workers?.[targetWorkerid] || targetWorkerJson;
+    targetWorkerJson = settings3.runninghub_workers?.[targetWorkerid] || settings3.runninghub_ref2vid_worker || targetWorkerJson;
   } else if (taskType === TaskType.RUNNINGHUB_IMG2VID) {
     workflowCategoryName = "\u56FE\u751F\u89C6\u9891\u5DE5\u4F5C\u6D41";
     targetWorkerid = settings3.runninghub_img2vid_workerid || targetWorkerid;
     targetWorkflowId = settings3.runninghub_workflow_ids?.[targetWorkerid] || settings3.runninghub_img2vid_workflowId || targetWorkflowId;
-    targetWorkerJson = settings3.runninghub_img2vid_worker || settings3.runninghub_workers?.[targetWorkerid] || targetWorkerJson;
+    targetWorkerJson = settings3.runninghub_workers?.[targetWorkerid] || settings3.runninghub_img2vid_worker || targetWorkerJson;
   }
   const workflowId = targetWorkflowId;
   if (!rawApiKey) {
@@ -49433,8 +49433,12 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
   negative_prompt = negative_prompt.replaceAll("\n", ",").replace(/,{2,}/g, ",");
   addLog(`[RunningHub] \u6B63\u9762\u63D0\u793A\u8BCD: ${prompt2}`);
   addLog(`[RunningHub] \u8D1F\u9762\u63D0\u793A\u8BCD: ${negative_prompt}`);
-  const reqWidth = _rh_override_res.explicitKeys.has("runninghub_width") && Number(_rh_settings.runninghub_width) > 0 ? parseInt(_rh_settings.runninghub_width, 10) : Xwidth || (_rh_settings.runninghub_width ? parseInt(_rh_settings.runninghub_width) : null) || (_rh_settings.size ? parseInt(_rh_settings.size.split("x")[0]) : 1024) || 1024;
-  const reqHeight = _rh_override_res.explicitKeys.has("runninghub_height") && Number(_rh_settings.runninghub_height) > 0 ? parseInt(_rh_settings.runninghub_height, 10) : Xheight || (_rh_settings.runninghub_height ? parseInt(_rh_settings.runninghub_height) : null) || (_rh_settings.size ? parseInt(_rh_settings.size.split("x")[1]) : 1024) || 1024;
+  const parsePosDim = (val) => {
+    const n = parseInt(val, 10);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const reqWidth = _rh_override_res.explicitKeys.has("runninghub_width") && parsePosDim(_rh_settings.runninghub_width) ? parsePosDim(_rh_settings.runninghub_width) : parsePosDim(Xwidth) || parsePosDim(_rh_settings.runninghub_width) || (_rh_settings.size ? parsePosDim(_rh_settings.size.split("x")[0]) : null) || 1024;
+  const reqHeight = _rh_override_res.explicitKeys.has("runninghub_height") && parsePosDim(_rh_settings.runninghub_height) ? parsePosDim(_rh_settings.runninghub_height) : parsePosDim(Xheight) || parsePosDim(_rh_settings.runninghub_height) || (_rh_settings.size ? parsePosDim(_rh_settings.size.split("x")[1]) : null) || 1024;
   const rawJson = targetWorkerJson || _rh_settings.runninghub_worker || _rh_settings.runninghub_workers?.[_rh_settings.runninghub_workerid] || "{}";
   const genSettings = {
     width: reqWidth,
@@ -49465,7 +49469,13 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
     aud_ctrl_2: _rh_settings.runninghub_aud_ctrl_2,
     aud_ctrl_3: _rh_settings.runninghub_aud_ctrl_3
   };
-  const { promptObj, seedUsed, fixedSeed } = buildRunningHubWorkflow(rawJson, prompt2, negative_prompt, genSettings);
+  const { promptObj, seedUsed, fixedSeed, canvasWidth, canvasHeight, canvasScaled } = buildRunningHubWorkflow(rawJson, prompt2, negative_prompt, genSettings);
+  const outWidth = canvasScaled ? canvasWidth / 2 : canvasWidth;
+  const outHeight = canvasScaled ? canvasHeight / 2 : canvasHeight;
+  if (canvasScaled) {
+    const reqNote = outWidth !== reqWidth || outHeight !== reqHeight ? `（请求 ${reqWidth}x${reqHeight} 已按 32 对齐/限幅）` : "";
+    addLog(`[RunningHub] MiniMax-H3 LATENT: 实际输出 ${outWidth}x${outHeight}${reqNote} → 云端画布 ${canvasWidth}x${canvasHeight}`);
+  }
   const _rh_gen_params = buildGenParams("RunningHub", {
     model: effectiveWorkflowId,
     yushe: _rh_yushe_id,
@@ -49475,8 +49485,8 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
     promptReplaceId: settings3.prompt_replace_id,
     resolvedPrompt: prompt2,
     negativePrompt: negative_prompt,
-    width: reqWidth,
-    height: reqHeight,
+    width: outWidth,
+    height: outHeight,
     seed: seedUsed,
     steps: genSettings.steps,
     duration: _rh_settings.runninghub_val_duration
@@ -49656,20 +49666,18 @@ async function generateRunningHubImage({ prompt: link, width: Xwidth, height: Xh
         currentStage = "\u672C\u5730\u89E3\u7801";
         keyLease.releaseKey();
         keyLease = null;
-        const mode = latentMode(settings3.runninghub_latent_mode, isIOS());
         const jpeg = String(settings3.convertToJpegStorage) === "true";
-        const label = mode === "eco" ? "省电解码" : "本机解码";
         const decodeStart = performance.now();
-        taskQueue.updateName(taskId, "Anima · 等待本机解码");
-        processedBlob = await decodeLatent(arrayBuffer, abortSignal, (done, count) => {
-          taskQueue.updateName(taskId, `Anima · ${label} ${done}/${count}`);
+        taskQueue.updateName(taskId, "LATENT · 等待本机解码");
+        processedBlob = await decodeLatent(arrayBuffer, abortSignal, (done, count, label) => {
+          taskQueue.updateName(taskId, `${label || "LATENT"} · 省电解码 ${done}/${count}`);
         }, {
-          mode, jpeg, seedNodeId: seedEntry?.nodeId,
-          onInput(fingerprint, repeated, seed) {
+          jpeg, seedNodeId: seedEntry?.nodeId,
+          onInput(fingerprint, repeated, seed, label) {
             repeatedInput = repeated;
             fileSeed = seed;
             const seedInfo = seedEntry ? ` · 文件种子 ${seed ?? "未记录"}` : "";
-            addLog(`[RunningHub] 任务 ${runTaskId}${seedInfo} · LATENT 指纹 ${fingerprint ?? "不可用"}`);
+            addLog(`[RunningHub] 任务 ${runTaskId} (${label || "LATENT"})${seedInfo} · LATENT 指纹 ${fingerprint ?? "不可用"}`);
           }
         });
         mediaFormat = processedBlob.type;
@@ -64336,6 +64344,9 @@ function applyChannelBoundParams(channel, rawParams, settings3 = extension_setti
     if ([...sizeEl.options].some((opt) => opt.value === dim)) {
       sizeEl.value = dim;
       settings3[sizeMeta.size] = dim;
+    } else if ([...sizeEl.options].some((opt) => opt.value === "custom")) {
+      sizeEl.value = "custom";
+      settings3[sizeMeta.size] = "custom";
     }
   };
   if (channel === "novelai") {
@@ -64454,6 +64465,7 @@ function applyChannelBoundParams(channel, rawParams, settings3 = extension_setti
           warnings.push(`\u5DE5\u4F5C\u6D41\u9884\u8BBE\u300C${clean.runninghub_workerid}\u300D\u5C1A\u672A\u914D\u7F6E\u5DE5\u4F5C\u6D41 ID\uFF0C\u5DF2\u6E05\u7A7A\u4EE5\u907F\u514D\u65E7 ID \u9519\u914D`);
         }
       }
+      syncRunningHubPageState(settings3);
     }
   }
   if (!skipSave) {
@@ -79632,7 +79644,8 @@ function refreshPromptReplaceSelectors(settings3) {
   const selectors = [
     { id: "prompt_replace_id", key: "prompt_replace_id" },
     { id: "prompt_replace_id_novelai", key: "prompt_replace_id" },
-    { id: "prompt_replace_id_comfyui", key: "prompt_replace_id" }
+    { id: "prompt_replace_id_comfyui", key: "prompt_replace_id" },
+    { id: "prompt_replace_id_runninghub", key: "prompt_replace_id" }
   ];
   selectors.forEach(({ id, key }) => {
     const select = document.getElementById(id);
@@ -91268,6 +91281,7 @@ function getReusableChannelParamOptions(channel, schema, settings3, novelaiConte
     const domSelect = document.getElementById(schema.selectId);
     if (domSelect && domSelect.options && domSelect.options.length > 0) {
       for (const opt of Array.from(domSelect.options)) {
+        if (schema.type === "size_preset" && opt.value === "custom") continue;
         pushOpt(opt.value, opt.textContent?.trim() || opt.value);
       }
     }
@@ -95641,6 +95655,9 @@ function st_chatu8_tishici_change(mode, settings3) {
       $(`#fixedPrompt${suffix}`).trigger("st-chatu8:refresh-tokens");
     }
     handlePresetSwitchedForParams(mode, settings3);
+    if (mode === "runninghub") {
+      syncRunningHubPageState(settings3);
+    }
   };
   if (isDirty) {
     stylishConfirm("\u60A8\u6709\u672A\u4FDD\u5B58\u7684\u66F4\u6539\u3002\u8981\u653E\u5F03\u8FD9\u4E9B\u66F4\u6539\u5E76\u5207\u6362\u9884\u8BBE\u5417\uFF1F").then((confirmed) => {
@@ -95700,6 +95717,13 @@ function st_chatu8_tishici_rename(mode, settings3) {
       ["yusheid_sd", "yusheid_novelai", "yusheid_comfyui", "yusheid_runninghub"].forEach((k) => {
         if (settings3[k] === currentName) settings3[k] = trimmed;
       });
+      if (isPlainObject(settings3.runninghub_profiles)) {
+        for (const prof of Object.values(settings3.runninghub_profiles)) {
+          if (isPlainObject(prof) && prof.yusheid_runninghub === currentName) {
+            prof.yusheid_runninghub = trimmed;
+          }
+        }
+      }
       renameMember(settings3, "yushe", currentName, trimmed);
       const triggerRefCount = renamePresetReferencesInTriggers(settings3, currentName, trimmed);
       saveSettingsDebounced47();
@@ -95794,6 +95818,13 @@ function st_chatu8_tishici_delete(mode, settings3) {
       Reflect.deleteProperty(settings3.yushe, valueToDelete);
       removeMember(settings3, "yushe", valueToDelete);
       settings3[yusheIdKey] = "\u9ED8\u8BA4";
+      if (isPlainObject(settings3.runninghub_profiles)) {
+        for (const prof of Object.values(settings3.runninghub_profiles)) {
+          if (isPlainObject(prof) && prof.yusheid_runninghub === valueToDelete) {
+            prof.yusheid_runninghub = "\u9ED8\u8BA4";
+          }
+        }
+      }
       saveSettingsDebounced47();
       window.loadSilterTavernChatu8Settings();
     }
@@ -100591,6 +100622,9 @@ async function inheritRunningHubWork(targetTextareaId = "runninghub_worker", tar
       settings3.runninghub_workers[currentName] = newJsonStr;
     }
     settings3[targetWorkerKey] = newJsonStr;
+    if (targetWorkeridKey === "runninghub_workerid") {
+      syncRunningHubPageState(settings3);
+    }
     saveSettingsDebounced56();
     let tip = `\u5DF2\u4ECE\u7236\u5DE5\u4F5C\u6D41\u3010${selectedParentName}\u3011\u6210\u529F\u7EE7\u627F ${updatedNodes.size} \u4E2A\u8282\u70B9\u7684 ${updatedCount} \u5904\u5360\u4F4D\u7B26\u4FEE\u6539\uFF01`;
     if (skippedTypeMismatchNodes.size > 0) {
@@ -101943,24 +101977,142 @@ function initRunningHubUI(settingsModal) {
         if (wfInputEl) wfInputEl.value = boundWfId;
       }
     });
+    syncRunningHubPageState(settings3);
   }
-  bindLatentTest(settings3, isIOS(), saveSettingsDebounced57);
+  function findExistingLatentWorkflowId(profileName, prefix) {
+    const profileWfId = String(settings3.runninghub_profiles?.[profileName]?.runninghub_workflowId || "").trim();
+    if (profileWfId) return profileWfId;
+    const ids = settings3.runninghub_workflow_ids || {};
+    const current = settings3.runninghub_workerid || "";
+    if (current.startsWith(prefix) && ids[current]) return String(ids[current]).trim();
+    for (const [workerName, wfId] of Object.entries(ids)) {
+      if (workerName.startsWith(prefix) && String(wfId || "").trim()) {
+        return String(wfId).trim();
+      }
+    }
+    return "";
+  }
+  function snapshotCurrentRunninghubProfileBeforeSwitch(targetProfileName = null) {
+    const profiles = ensureProfilesMap(settings3, PROFILE_BACKENDS.runninghub);
+    const activeId = settings3.runninghub_profile_id;
+    if (activeId && activeId !== targetProfileName && Object.prototype.hasOwnProperty.call(profiles, activeId)) {
+      profiles[activeId] = collectRunninghubProfile();
+    }
+  }
+  function applyQuickLatentModelSetup({
+    profileName,
+    workerPrefix,
+    templateFile,
+    id,
+    steps,
+    cfg,
+    qualityDefaults = null,
+    preferredPromptPreset = null
+  }) {
+    return (async () => {
+      const workerName = `${workerPrefix} ${id}`;
+      const profiles = ensureProfilesMap(settings3, PROFILE_BACKENDS.runninghub);
+      snapshotCurrentRunninghubProfileBeforeSwitch(profileName);
+      const existingProfile = profiles[profileName];
+      const hasExistingProfile = isPlainObject(existingProfile) && Object.keys(existingProfile).length > 0;
+      if (hasExistingProfile) {
+        applyRunninghubProfile(existingProfile);
+      }
+      if (!settings3.runninghub_workers) settings3.runninghub_workers = {};
+      if (!settings3.runninghub_workflow_ids) settings3.runninghub_workflow_ids = {};
+      if (!settings3.runninghub_workers[workerName]) {
+        const response = await fetch(new URL(`./latent/${templateFile}`, import.meta.url).href);
+        if (!response.ok) throw new Error(`无法读取插件内置的 ${workerPrefix} 预设`);
+        settings3.runninghub_workers[workerName] = JSON.stringify(await response.json(), null, 2);
+      }
+      settings3.runninghub_workflow_ids[workerName] = id;
+      settings3.runninghub_workerid = workerName;
+      settings3.runninghub_worker = settings3.runninghub_workers[workerName];
+      settings3.runninghub_workflowId = id;
+      const setInputVal = (elId, val) => {
+        const el = document.getElementById(elId);
+        if (el) el.value = val;
+      };
+      if (!hasExistingProfile) {
+        settings3.runninghub_width = "1024";
+        settings3.runninghub_height = "1024";
+        settings3.runninghub_size = "1024x1024";
+        settings3.runninghub_steps = String(steps);
+        settings3.runninghub_cfg = String(cfg);
+        settings3.runninghub_seed = "-1";
+        setInputVal("runninghub_width", settings3.runninghub_width);
+        setInputVal("runninghub_height", settings3.runninghub_height);
+        setInputVal("runninghub_steps", settings3.runninghub_steps);
+        setInputVal("runninghub_cfg", settings3.runninghub_cfg);
+        setInputVal("runninghub_seed", settings3.runninghub_seed);
+        syncRunningHubSizeSelect(settings3);
+        if (qualityDefaults) {
+          settings3.AQT_runninghub = qualityDefaults.aqt;
+          settings3.UCP_runninghub = qualityDefaults.ucp;
+          setInputVal("AQT_runninghub", qualityDefaults.aqt);
+          setInputVal("UCP_runninghub", qualityDefaults.ucp);
+        }
+        if (preferredPromptPreset) {
+          settings3.yushe = settings3.yushe || {};
+          if (!Object.prototype.hasOwnProperty.call(settings3.yushe, preferredPromptPreset)) {
+            settings3.yushe[preferredPromptPreset] = { fixedPrompt: "", fixedPrompt_end: "", negativePrompt: "" };
+            refreshPromptPresetSelectors(settings3);
+          }
+          syncRunningHubPromptPresetUI(settings3, preferredPromptPreset);
+        } else if (settings3.yusheid_runninghub === "MiniMax-H3（留空）" && settings3.yushe?.["默认"]) {
+          syncRunningHubPromptPresetUI(settings3, "默认");
+        }
+      }
+      refreshAllWorkerSelects();
+      profiles[profileName] = collectRunninghubProfile();
+      settings3.runninghub_profile_id = profileName;
+      refreshRunninghubProfileSelect();
+      syncRunningHubPageState(settings3);
+      saveSettingsDebounced57();
+      return { workerName, updatedExisting: hasExistingProfile };
+    })();
+  }
+  bindLatentTest();
   $("#runninghub_latent_preset").off("click.rh_latent").on("click.rh_latent", async () => {
-    const id = (await stylInput("输入已保存的 Anima 工作流 ID。需要 #6 负面、#7 正面、#8 采样、#9 尺寸、#11 SaveLatent。") || "").trim();
+    const existingId = findExistingLatentWorkflowId("Anima LATENT", "Anima LATENT");
+    const id = (await stylInput("输入已保存的 Anima 工作流 ID（#6 负面、#7 正面、#8 采样、#9 尺寸、#11 SaveLatent）：", existingId) || "").trim();
     if (!id) return;
     if (!/^\d+$/.test(id)) return toastr.error("请输入纯数字的 RunningHub 工作流 ID");
-    const name = `Anima LATENT ${id}`;
     try {
-      if (!settings3.runninghub_workers[name]) {
-        const response = await fetch(new URL("./latent/anima-api.json", import.meta.url).href);
-        if (!response.ok) throw new Error("无法读取插件内置的 Anima 预设");
-        settings3.runninghub_workers[name] = JSON.stringify(await response.json(), null, 2);
-        settings3.runninghub_workflow_ids[name] = id;
-      }
-      settings3.runninghub_workerid = name;
-      refreshAllWorkerSelects();
-      saveSettingsDebounced57();
-      toastr.success(`文生图已选用 ${name}`);
+      const { workerName, updatedExisting } = await applyQuickLatentModelSetup({
+        profileName: "Anima LATENT",
+        workerPrefix: "Anima LATENT",
+        templateFile: "anima-api.json",
+        id,
+        steps: 20,
+        cfg: 4,
+        qualityDefaults: {
+          aqt: defaultSettings.AQT_runninghub,
+          ucp: defaultSettings.UCP_runninghub
+        }
+      });
+      toastr.success(updatedExisting ? `已更新配置档案「Anima LATENT」的工作流 ID（${workerName}，其余参数已保留）` : `已创建配置档案「Anima LATENT」（${workerName}）`);
+    } catch (error) {
+      toastr.error(error.message);
+    }
+  });
+  $("#runninghub_h3_latent_preset").off("click.rh_h3_latent").on("click.rh_h3_latent", async () => {
+    const existingId = findExistingLatentWorkflowId("MiniMax-H3 LATENT", "MiniMax-H3 LATENT");
+    const id = (await stylInput("输入已保存的 MiniMax-H3-Image 工作流 ID（#7 MiniMaxH3ImageConditioning、#8 KSampler、#11 SaveLatent）：", existingId) || "").trim();
+    if (!id) return;
+    if (!/^\d+$/.test(id)) return toastr.error("请输入纯数字的 RunningHub 工作流 ID");
+    try {
+      const { workerName, updatedExisting } = await applyQuickLatentModelSetup({
+        profileName: "MiniMax-H3 LATENT",
+        workerPrefix: "MiniMax-H3 LATENT",
+        templateFile: "h3-api.json",
+        id,
+        steps: 6,
+        cfg: 1,
+        qualityDefaults: { aqt: "", ucp: "" },
+        preferredPromptPreset: "MiniMax-H3（留空）"
+      });
+      toastr.success(updatedExisting ? `已更新配置档案「MiniMax-H3 LATENT」的工作流 ID（${workerName}，其余参数已保留）` : `已创建配置档案「MiniMax-H3 LATENT」（${workerName}；已自动禁用质量预设并隔离固定提示词）`);
     } catch (error) {
       toastr.error(error.message);
     }
@@ -101980,29 +102132,32 @@ function initRunningHubUI(settingsModal) {
         const boundWfId = settings3.runninghub_workflow_ids?.[selected] || "";
         if (wfInputEl) wfInputEl.value = boundWfId;
         settings3[cat.workflowIdKey] = boundWfId;
+        if (cat.workeridKey === "runninghub_workerid") syncRunningHubPageState(settings3);
         saveSettingsDebounced57();
       });
     }
     if (textareaEl) {
-      $(textareaEl).on("input", () => {
+      $(textareaEl).on("input change", () => {
         const currentId = settings3[cat.workeridKey];
         if (currentId) {
           settings3.runninghub_workers[currentId] = textareaEl.value;
-          settings3[cat.workerKey] = textareaEl.value;
-          saveSettingsDebounced57();
         }
+        settings3[cat.workerKey] = textareaEl.value;
+        if (cat.workeridKey === "runninghub_workerid") syncRunningHubPageState(settings3);
+        saveSettingsDebounced57();
       });
     }
     if (wfInputEl) {
       $(wfInputEl).on("input change", (e) => {
         const currentId = settings3[cat.workeridKey];
+        const val = e.target.value.trim();
         if (currentId) {
-          const val = e.target.value.trim();
           if (!settings3.runninghub_workflow_ids) settings3.runninghub_workflow_ids = {};
           settings3.runninghub_workflow_ids[currentId] = val;
-          settings3[cat.workflowIdKey] = val;
-          saveSettingsDebounced57();
         }
+        settings3[cat.workflowIdKey] = val;
+        if (cat.workeridKey === "runninghub_workerid") syncRunningHubPageState(settings3);
+        saveSettingsDebounced57();
       });
     }
     $(`${cat.btnPrefix}_new`).on("click", async () => {
@@ -102032,6 +102187,7 @@ function initRunningHubUI(settingsModal) {
         if (!settings3.runninghub_workflow_ids) settings3.runninghub_workflow_ids = {};
         settings3.runninghub_workflow_ids[currentId] = wfInputEl?.value?.trim() || "";
         settings3[cat.workflowIdKey] = wfInputEl?.value?.trim() || "";
+        if (cat.workeridKey === "runninghub_workerid") syncRunningHubPageState(settings3);
         saveSettingsDebounced57();
         toastr.success(`\u3010${cat.name}\u3011\u9884\u8BBE "${currentId}" \u53CA\u7ED1\u5B9A\u7684\u5DE5\u4F5C\u6D41 ID \u5DF2\u4FDD\u5B58`);
       }
@@ -102332,18 +102488,22 @@ function initRunningHubUI(settingsModal) {
       el.value = settings3[id] !== void 0 ? settings3[id] : defVal;
       $(el).off("input change.rh_gen").on("input change.rh_gen", (e) => {
         settings3[id] = e.target.value;
+        if (id === "runninghub_width" || id === "runninghub_height") {
+          syncRunningHubSizeSelect(settings3);
+        }
+        syncRunningHubPageState(settings3);
         saveSettingsDebounced57();
       });
     }
   });
   const sizeEl = document.getElementById("runninghub_size");
   if (sizeEl) {
-    if (settings3.runninghub_size) sizeEl.value = settings3.runninghub_size;
+    syncRunningHubSizeSelect(settings3);
     $(sizeEl).off("change.rh_size").on("change.rh_size", (e) => {
       const val = e.target.value;
       settings3.runninghub_size = val;
       const parts = val.split("x");
-      if (parts.length === 2) {
+      if (parts.length === 2 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) {
         const w = parts[0];
         const h = parts[1];
         settings3.runninghub_width = w;
@@ -102353,9 +102513,23 @@ function initRunningHubUI(settingsModal) {
         if (wEl) wEl.value = w;
         if (hEl) hEl.value = h;
       }
+      syncRunningHubPageState(settings3);
       saveSettingsDebounced57();
     });
   }
+  $("#AQT_runninghub, #UCP_runninghub").off("change.rh_quality").on("change.rh_quality", (e) => {
+    settings3[e.target.id] = e.target.value;
+    syncRunningHubPageState(settings3);
+    saveSettingsDebounced57();
+  });
+  $("#yusheid_runninghub").off("change.rh_summary").on("change.rh_summary", () => {
+    syncRunningHubPageState(settings3);
+  });
+  const apiSectionEl = document.getElementById("runninghub_api_section");
+  if (apiSectionEl && !String(settings3.runninghub_apiKey || "").trim()) {
+    apiSectionEl.open = true;
+  }
+  syncRunningHubPageState(settings3);
   const videoParamKeys = [
     { id: "runninghub_val_duration", default: "4" },
     { id: "runninghub_val_steps", default: "6" },
@@ -114049,7 +114223,8 @@ var RUNNINGHUB_PROFILE_KEYS = [
   "runninghub_custom_schedulers",
   "runninghub_custom_clips",
   "AQT_runninghub",
-  "UCP_runninghub"
+  "UCP_runninghub",
+  "yusheid_runninghub"
 ];
 function getSettings3() {
   return extension_settings101[extensionName];
@@ -114211,22 +114386,27 @@ function applyNovelaiProfile(profile) {
     }
   }
 }
-function ensureSelectOption(selectId, value) {
+function addSelectOptionIfMissing(selectId, value) {
   const selectEl = document.getElementById(selectId);
-  if (!selectEl || !value) return;
+  if (!selectEl || !value) return null;
   const exists = Array.from(selectEl.options).some((opt) => opt.value === value);
   if (!exists) {
     const option = new Option(value, value);
     option.title = value;
     selectEl.add(option);
   }
-  selectEl.value = value;
+  return selectEl;
+}
+function ensureSelectOption(selectId, value) {
+  const selectEl = addSelectOptionIfMissing(selectId, value);
+  if (selectEl) selectEl.value = value;
 }
 function syncProfileWorkflowSlot(profile, settings3, {
   idField,
   contentField,
   dictKey,
   selectIds,
+  targetSelectId = selectIds?.[0] || null,
   textareaId,
   workflowIdField = null,
   workflowIdDictKey = null,
@@ -114237,16 +114417,25 @@ function syncProfileWorkflowSlot(profile, settings3, {
   const contentStr = rawContent !== void 0 && rawContent !== null ? typeof rawContent === "string" ? rawContent : JSON.stringify(rawContent, null, 2) : "";
   if (presetName) {
     settings3[dictKey] = settings3[dictKey] || {};
-    if (contentStr && !Object.prototype.hasOwnProperty.call(settings3[dictKey], presetName)) {
+    if (contentStr) {
       settings3[dictKey][presetName] = contentStr;
+      settings3[contentField] = contentStr;
+    } else if (settings3[dictKey][presetName]) {
+      settings3[contentField] = settings3[dictKey][presetName];
     }
-    if (workflowIdField && workflowIdDictKey && profile[workflowIdField] !== void 0) {
+    if (workflowIdField && workflowIdDictKey) {
       settings3[workflowIdDictKey] = settings3[workflowIdDictKey] || {};
-      if (!Object.prototype.hasOwnProperty.call(settings3[workflowIdDictKey], presetName)) {
-        settings3[workflowIdDictKey][presetName] = profile[workflowIdField];
+      const hasExplicitWfId = Object.prototype.hasOwnProperty.call(profile, workflowIdField) && profile[workflowIdField] !== void 0;
+      if (hasExplicitWfId) {
+        const profileWfId = String(profile[workflowIdField] ?? "").trim();
+        settings3[workflowIdDictKey][presetName] = profileWfId;
+        settings3[workflowIdField] = profileWfId;
+      } else if (settings3[workflowIdDictKey][presetName]) {
+        settings3[workflowIdField] = settings3[workflowIdDictKey][presetName];
       }
     }
-    selectIds.forEach((selId) => ensureSelectOption(selId, presetName));
+    selectIds.forEach((selId) => addSelectOptionIfMissing(selId, presetName));
+    if (targetSelectId) ensureSelectOption(targetSelectId, presetName);
   }
   const textareaEl = document.getElementById(textareaId);
   if (textareaEl) {
@@ -114256,10 +114445,13 @@ function syncProfileWorkflowSlot(profile, settings3, {
       textareaEl.value = settings3[dictKey][presetName];
     }
   }
-  if (workflowIdInputId && workflowIdField && profile[workflowIdField] !== void 0) {
-    const wfInput = document.getElementById(workflowIdInputId);
-    if (wfInput) {
-      wfInput.value = profile[workflowIdField];
+  if (workflowIdInputId && workflowIdField) {
+    const resolvedWfId = settings3[workflowIdField] ?? profile[workflowIdField];
+    if (resolvedWfId !== void 0) {
+      const wfInput = document.getElementById(workflowIdInputId);
+      if (wfInput) {
+        wfInput.value = resolvedWfId;
+      }
     }
   }
 }
@@ -114312,6 +114504,104 @@ function applyComfyuiProfile(profile) {
   if (profile.comfyui_img2vid_workerid) ensureSelectOption("comfyui_img2vid_workerid", profile.comfyui_img2vid_workerid);
   if (profile.comfyui_ref2vid_workerid) ensureSelectOption("comfyui_ref2vid_workerid", profile.comfyui_ref2vid_workerid);
 }
+function syncRunningHubSizeSelect(settings3 = getSettings3()) {
+  if (typeof document === "undefined" || !settings3) return;
+  const sizeEl = document.getElementById("runninghub_size");
+  if (!sizeEl || !sizeEl.options) return;
+  const w = String(settings3.runninghub_width ?? "").trim();
+  const h = String(settings3.runninghub_height ?? "").trim();
+  const dim = w && h ? `${w}x${h}` : "";
+  const hasPreset = dim && [...sizeEl.options].some((opt) => opt.value === dim);
+  if (hasPreset) {
+    sizeEl.value = dim;
+    settings3.runninghub_size = dim;
+  } else if ([...sizeEl.options].some((opt) => opt.value === "custom")) {
+    sizeEl.value = "custom";
+    settings3.runninghub_size = "custom";
+  }
+}
+function syncRunningHubPromptPresetUI(settings3, presetName) {
+  if (!settings3 || !presetName || !settings3.yushe || !Object.prototype.hasOwnProperty.call(settings3.yushe, presetName)) {
+    return;
+  }
+  settings3.yusheid_runninghub = presetName;
+  if (typeof document === "undefined") return;
+  ensureSelectOption("yusheid_runninghub", presetName);
+  const preset = settings3.yushe[presetName] || {};
+  const fieldValues = [
+    ["fixedPrompt_runninghub", preset.fixedPrompt ?? ""],
+    ["fixedPrompt_end_runninghub", preset.fixedPrompt_end ?? ""],
+    ["negativePrompt_runninghub", preset.negativePrompt ?? ""]
+  ];
+  for (const [elId, val] of fieldValues) {
+    const el = document.getElementById(elId);
+    if (!el) continue;
+    el.value = val;
+    const warning = el.closest?.(".st-chatu8-field-col")?.querySelector?.(".st-chatu8-unsaved-warning");
+    if (warning) warning.style.display = "none";
+  }
+  syncPresetParamsUI(settings3, ["runninghub"]);
+}
+function syncRunningHubPageState(settings3 = getSettings3()) {
+  if (typeof document === "undefined" || !settings3) return;
+  const workerName = settings3.runninghub_workerid || "";
+  const wfId = String(settings3.runninghub_workflow_ids?.[workerName] || settings3.runninghub_workflowId || "").trim();
+  const rawWorkflow = settings3.runninghub_workers?.[workerName] || settings3.runninghub_worker || "";
+  let workflowObj = null;
+  try {
+    workflowObj = rawWorkflow ? JSON.parse(rawWorkflow) : null;
+  } catch {
+  }
+  const reqW = parseInt(settings3.runninghub_width, 10);
+  const reqH = parseInt(settings3.runninghub_height, 10);
+  const width = Number.isFinite(reqW) && reqW > 0 ? reqW : 1024;
+  const height = Number.isFinite(reqH) && reqH > 0 ? reqH : 1024;
+  const canvas = latentCanvasSize(workflowObj, width, height);
+  const outW = canvas.scaled ? canvas.width / 2 : canvas.width;
+  const outH = canvas.scaled ? canvas.height / 2 : canvas.height;
+  const lowMpH3 = canvas.scaled && canvas.width * canvas.height < 4e6;
+  const parsedSeed = parseInt(settings3.runninghub_seed, 10);
+  const seedLabel = Number.isNaN(parsedSeed) || parsedSeed === -1 ? "随机种子" : `固定种子 ${parsedSeed}`;
+  const aqtOn = Boolean(String(settings3.AQT_runninghub ?? "").trim());
+  const ucpOn = Boolean(String(settings3.UCP_runninghub ?? "").trim());
+  const qualityText = !aqtOn && !ucpOn ? "质量预设: 关" : `质量预设: ${aqtOn ? "正" : ""}${aqtOn && ucpOn ? "+" : ""}${ucpOn ? "负" : ""}`;
+  const qualityBadge = document.getElementById("runninghub_quality_badge");
+  if (qualityBadge) {
+    qualityBadge.textContent = !aqtOn && !ucpOn ? "已禁用" : `${aqtOn ? "正面开" : "正面关"} / ${ucpOn ? "负面开" : "负面关"}`;
+  }
+  const summaryEl = document.getElementById("runninghub_active_summary");
+  if (summaryEl) {
+    const chips = [
+      { text: wfId ? `ID: ${wfId}` : "未绑定工作流 ID", warn: !wfId },
+      { text: canvas.scaled ? `${outW}×${outH}（云端 ${canvas.width}×${canvas.height}）` : `${outW}×${outH}`, warn: lowMpH3 },
+      { text: seedLabel, warn: false },
+      { text: qualityText, warn: false },
+      { text: `提示词: ${settings3.yusheid_runninghub || "默认"}`, warn: false }
+    ];
+    summaryEl.textContent = "";
+    for (const item of chips) {
+      const span = document.createElement("span");
+      span.className = item.warn ? "ch-rh-summary-chip is-warn" : "ch-rh-summary-chip";
+      span.textContent = item.text;
+      summaryEl.appendChild(span);
+    }
+  }
+  const genHint = document.getElementById("runninghub_gen_hint");
+  if (genHint) {
+    const hints = [];
+    if (canvas.scaled) {
+      const adj = outW !== width || outH !== height ? `（已由 ${width}×${height} 对齐/限幅）` : "";
+      hints.push(`MiniMax-H3 LATENT：云端将按 2× 提交 ${canvas.width}×${canvas.height}，本机 8× 解码实际输出 ${outW}×${outH}${adj}。`);
+      if (lowMpH3) {
+        hints.push("提示：当前云端画布低于 4 MP（2048×2048），MiniMax-H3 可能出现画面崩坏，建议目标尺寸至少 1024×1024。");
+      }
+    }
+    if (rawWorkflow && !/%steps%|%步数%|%cfg_scale%|%CFG%/.test(rawWorkflow)) {
+      hints.push("当前工作流模板固定了云端步数与 CFG（仅尺寸、种子与提示词由本页覆盖）。");
+    }
+    genHint.textContent = hints.join(" ");
+  }
+}
 function refreshRunninghubProfileSelect() {
   refreshProfileSelect(PROFILE_BACKENDS.runninghub);
 }
@@ -114327,6 +114617,7 @@ function applyRunninghubProfile(profile) {
   const settings3 = getSettings3();
   if (!profile) return;
   for (const key of RUNNINGHUB_PROFILE_KEYS) {
+    if (key === "yusheid_runninghub") continue;
     if (profile[key] !== void 0) {
       settings3[key] = profile[key];
       const element = document.getElementById(key);
@@ -114339,22 +114630,21 @@ function applyRunninghubProfile(profile) {
       }
     }
   }
+  if (profile.yusheid_runninghub) {
+    if (settings3.yushe && Object.prototype.hasOwnProperty.call(settings3.yushe, profile.yusheid_runninghub)) {
+      syncRunningHubPromptPresetUI(settings3, profile.yusheid_runninghub);
+    } else if (settings3.yushe && Object.prototype.hasOwnProperty.call(settings3.yushe, "\u9ED8\u8BA4")) {
+      syncRunningHubPromptPresetUI(settings3, "\u9ED8\u8BA4");
+    }
+  }
+  syncRunningHubSizeSelect(settings3);
   const rhSelectIds = ["runninghub_workerid", "runninghub_img2vid_workerid", "runninghub_ref2vid_workerid"];
-  syncProfileWorkflowSlot(profile, settings3, {
-    idField: "runninghub_workerid",
-    contentField: "runninghub_worker",
-    dictKey: "runninghub_workers",
-    selectIds: rhSelectIds,
-    textareaId: "runninghub_worker",
-    workflowIdField: "runninghub_workflowId",
-    workflowIdDictKey: "runninghub_workflow_ids",
-    workflowIdInputId: "runninghub_workflowId"
-  });
   syncProfileWorkflowSlot(profile, settings3, {
     idField: "runninghub_img2vid_workerid",
     contentField: "runninghub_img2vid_worker",
     dictKey: "runninghub_workers",
     selectIds: rhSelectIds,
+    targetSelectId: "runninghub_img2vid_workerid",
     textareaId: "runninghub_img2vid_worker",
     workflowIdField: "runninghub_img2vid_workflowId",
     workflowIdDictKey: "runninghub_workflow_ids",
@@ -114365,14 +114655,23 @@ function applyRunninghubProfile(profile) {
     contentField: "runninghub_ref2vid_worker",
     dictKey: "runninghub_workers",
     selectIds: rhSelectIds,
+    targetSelectId: "runninghub_ref2vid_workerid",
     textareaId: "runninghub_ref2vid_worker",
     workflowIdField: "runninghub_ref2vid_workflowId",
     workflowIdDictKey: "runninghub_workflow_ids",
     workflowIdInputId: "runninghub_ref2vid_workflowId"
   });
-  if (profile.runninghub_workerid) ensureSelectOption("runninghub_workerid", profile.runninghub_workerid);
-  if (profile.runninghub_img2vid_workerid) ensureSelectOption("runninghub_img2vid_workerid", profile.runninghub_img2vid_workerid);
-  if (profile.runninghub_ref2vid_workerid) ensureSelectOption("runninghub_ref2vid_workerid", profile.runninghub_ref2vid_workerid);
+  syncProfileWorkflowSlot(profile, settings3, {
+    idField: "runninghub_workerid",
+    contentField: "runninghub_worker",
+    dictKey: "runninghub_workers",
+    selectIds: rhSelectIds,
+    targetSelectId: "runninghub_workerid",
+    textareaId: "runninghub_worker",
+    workflowIdField: "runninghub_workflowId",
+    workflowIdDictKey: "runninghub_workflow_ids",
+    workflowIdInputId: "runninghub_workflowId"
+  });
   const otherSelectMappings = [
     { id: "runninghub_model", optionsKey: "runninghub_custom_models" },
     { id: "runninghub_sampler_name", optionsKey: "runninghub_custom_samplers" },
@@ -114397,6 +114696,7 @@ function applyRunninghubProfile(profile) {
       selectEl.value = settings3[id];
     }
   });
+  syncRunningHubPageState(settings3);
 }
 function syncSliders() {
   const pairs = [
@@ -114446,6 +114746,7 @@ var PROFILE_BACKENDS = {
     profilesKey: "runninghub_profiles",
     profileIdKey: "runninghub_profile_id",
     btnPrefix: "runninghub_profile",
+    autoSaveOnSwitch: true,
     keys: RUNNINGHUB_PROFILE_KEYS,
     defaultProfiles: () => JSON.parse(JSON.stringify(defaultSettings.runninghub_profiles || { "\u9ED8\u8BA4": {} })),
     collect: collectRunninghubProfile,
@@ -114704,6 +115005,10 @@ function handleImportProfiles(cfg) {
         }
         if (entriesToSave.length === 1) {
           const [targetName, targetData] = entriesToSave[0];
+          const prevId = settings3[cfg.profileIdKey];
+          if (prevId && prevId !== targetName && Object.prototype.hasOwnProperty.call(profiles, prevId) && (cfg.autoSaveOnSwitch || !isPlainObject(profiles[prevId]) || Object.keys(profiles[prevId]).length === 0)) {
+            profiles[prevId] = cfg.collect();
+          }
           settings3[cfg.profileIdKey] = targetName;
           cfg.apply(targetData);
         } else {
@@ -114752,11 +115057,51 @@ function bindProfileBackendEvents(settingsModal, cfg) {
       const overwrite = await stylishConfirm(`\u914D\u7F6E "${trimmedName}" \u5DF2\u5B58\u5728\uFF0C\u662F\u5426\u8986\u76D6\uFF1F`);
       if (!overwrite) return;
     }
-    profiles[trimmedName] = cfg.collect();
+    const prevId = settings3[cfg.profileIdKey];
+    const snapshot = cfg.collect();
+    if (prevId && prevId !== trimmedName && Object.prototype.hasOwnProperty.call(profiles, prevId) && (!isPlainObject(profiles[prevId]) || Object.keys(profiles[prevId]).length === 0)) {
+      profiles[prevId] = JSON.parse(JSON.stringify(snapshot));
+    }
+    profiles[trimmedName] = snapshot;
     settings3[cfg.profileIdKey] = trimmedName;
     cfg.refresh();
     saveSettingsDebounced67();
     toastr.success(`\u5DF2\u521B\u5EFA\u914D\u7F6E: ${trimmedName}`);
+  });
+  settingsModal.find(`${prefix}_rename`).on("click", async function() {
+    const select = document.getElementById(cfg.selectId);
+    if (!select) return;
+    const currentId = select.value;
+    if (!currentId || currentId === "\u9ED8\u8BA4") {
+      toastr.warning("\u4E0D\u80FD\u91CD\u547D\u540D\u9ED8\u8BA4\u914D\u7F6E");
+      return;
+    }
+    const nextName = await stylInput("\u8BF7\u8F93\u5165\u65B0\u7684\u914D\u7F6E\u540D\u79F0:", currentId);
+    if (typeof nextName !== "string") return;
+    const trimmedName = nextName.trim();
+    if (!trimmedName || trimmedName === currentId) return;
+    const profiles = ensureProfilesMap(settings3, cfg);
+    if (Object.prototype.hasOwnProperty.call(profiles, trimmedName)) {
+      toastr.warning(`\u914D\u7F6E "${trimmedName}" \u5DF2\u5B58\u5728`);
+      return;
+    }
+    profiles[trimmedName] = cfg.collect();
+    delete profiles[currentId];
+    settings3[cfg.profileIdKey] = trimmedName;
+    if (isPlainObject(settings3.promptTriggerProfiles)) {
+      for (const trigProf of Object.values(settings3.promptTriggerProfiles)) {
+        for (const trig of Array.isArray(trigProf?.triggers) ? trigProf.triggers : []) {
+          for (const cAct of Array.isArray(trig?.channelActions) ? trig.channelActions : []) {
+            if (cAct?.source === "profile" && cAct.channel === cfg.backendKey && cAct.profileId === currentId) {
+              cAct.profileId = trimmedName;
+            }
+          }
+        }
+      }
+    }
+    cfg.refresh();
+    saveSettingsDebounced67();
+    toastr.success(`\u5DF2\u91CD\u547D\u540D\u4E3A: ${trimmedName}`);
   });
   settingsModal.find(`${prefix}_save`).on("click", async function() {
     const select = document.getElementById(cfg.selectId);
@@ -114793,6 +115138,10 @@ function bindProfileBackendEvents(settingsModal, cfg) {
         settings3[cfg.profileIdKey] = Object.keys(profiles)[0] || "\u9ED8\u8BA4";
       }
     }
+    const nextProfile = profiles[settings3[cfg.profileIdKey]];
+    if (isPlainObject(nextProfile) && Object.keys(nextProfile).length > 0) {
+      cfg.apply(nextProfile);
+    }
     cfg.refresh();
     saveSettingsDebounced67();
     toastr.success(`\u5DF2\u5220\u9664\u914D\u7F6E: ${profileId}`);
@@ -114809,11 +115158,20 @@ function bindProfileBackendEvents(settingsModal, cfg) {
   settingsModal.find(`#${cfg.selectId}`).on("change", function() {
     const profileId = this.value;
     const profiles = ensureProfilesMap(settings3, cfg);
+    const prevId = settings3[cfg.profileIdKey];
+    if (cfg.autoSaveOnSwitch && prevId && prevId !== profileId && Object.prototype.hasOwnProperty.call(profiles, prevId)) {
+      profiles[prevId] = cfg.collect();
+    }
     const profile = profiles[profileId];
     if (profile) {
-      cfg.apply(profile);
       settings3[cfg.profileIdKey] = profileId;
+      if (Object.keys(profile).length > 0) {
+        cfg.apply(profile);
+      }
       saveSettingsDebounced67();
+      if (cfg.autoSaveOnSwitch && typeof toastr !== "undefined") {
+        toastr.success(`\u5DF2\u5207\u6362\u914D\u7F6E\u6863\u6848: ${profileId}`);
+      }
     }
   });
 }
@@ -115119,6 +115477,7 @@ image### 1girl, solo, blue hair ###
   // 配置档案
   novelai_profile_id: "\u968F\u65F6\u4FDD\u5B58\u548C\u5207\u6362\u4EE5\u4E0B\u7684\u8FD9\u4E9B\u8BBE\u7F6E",
   comfyui_profile_id: "\u968F\u65F6\u4FDD\u5B58\u548C\u5207\u6362\u4EE5\u4E0B\u7684\u8FD9\u4E9B\u8BBE\u7F6E",
+  runninghub_profile_id: "\u5207\u6362\u65F6\u81EA\u52A8\u4FDD\u5B58\u5F53\u524D\u4FEE\u6539\uFF0C\u5E76\u540C\u6B65\u5207\u6362\u5DE5\u4F5C\u6D41\u3001\u5DE5\u4F5C\u6D41 ID\u3001\u751F\u6210\u53C2\u6570\u3001\u8D28\u91CF\u9884\u8BBE\u4E0E\u56FA\u5B9A\u63D0\u793A\u8BCD",
   novelaiApi: "NovelAI Persistent API Token\uFF08\u5728\u8D26\u53F7\u8BA2\u9605\u9875\u83B7\u53D6\uFF09",
   novelaimode: "NovelAI \u6A21\u578B\u7248\u672C\uFF08v3 / v4 / v4.5\uFF0C**v4.5 Curated** \u6700\u65B0\uFF09",
   novelaisite: "\u8BF7\u6C42\u8D70\u54EA\u4E2A\u7AD9\u70B9\uFF1A\u5B98\u65B9 / \u7B2C\u4E09\u65B9\u4EE3\u7406\uFF08\u652F\u6301\u5B98\u65B9\u53CD\u4EE3\u6839\u5730\u5740\u4E0E\u5355 Endpoint \u4E2D\u8F6C\u81EA\u52A8\u56DE\u9000\uFF09\uFF08\u6CE8\u610F\u9700\u4F7F\u7528\u6D4F\u89C8\u5668\u5BA2\u6237\u7AEF\uFF09",
@@ -116147,8 +116506,11 @@ async function initUI({ check_update: check_update2 }) {
       const dim = `${w}x${h}`;
       if ([...sizeEl.options].some((opt) => opt.value === dim)) {
         sizeEl.value = dim;
+      } else if ([...sizeEl.options].some((opt) => opt.value === "custom")) {
+        sizeEl.value = "custom";
       }
     });
+    syncRunningHubPageState(settings2);
     const videoEnabled = settings2.enable_chatu8_fab_video === true || settings2.enable_chatu8_fab_video === "true";
     const videoModeCheckbox = document.getElementById("enable_chatu8_fab_video");
     if (videoModeCheckbox) {
@@ -116730,7 +117092,7 @@ async function initUI({ check_update: check_update2 }) {
   settingsModal.find("#novelai_size").on("change", () => size_change("novelai"));
   settingsModal.find("#comfyui_size").on("change", () => size_change("comfyui"));
   const allIDs = Object.keys(defaultSettings);
-  const ignoreIDs = ["yushe", "yusheid", "fixedPrompt", "fixedPrompt_end", "negativePrompt", "workers", "workerid", "worker", "themes", "theme_id", "prompt_replace", "prompt_replace_id", "prompt_replace_text", "promptTriggersEnabled", "promptTriggerProfileId", "promptTriggerProfiles", "presetParamsAutoLoad", "novelai_straight_alpha", "UCP", "AQT", "nai3CharRef", "nai5PreciseCharRef", "worldBookList", "worldBookList_id", "worldbook_content", "insertOriginalText", "convertToJpegStorage", "randomYushe", "randomVibeGroup", "enablePregen", "zidongdianji", "zidongdianji2"];
+  const ignoreIDs = ["yushe", "yusheid", "fixedPrompt", "fixedPrompt_end", "negativePrompt", "workers", "workerid", "worker", "themes", "theme_id", "prompt_replace", "prompt_replace_id", "prompt_replace_text", "promptTriggersEnabled", "promptTriggerProfileId", "promptTriggerProfiles", "presetParamsAutoLoad", "novelai_straight_alpha", "UCP", "AQT", "AQT_runninghub", "UCP_runninghub", "nai3CharRef", "nai5PreciseCharRef", "worldBookList", "worldBookList_id", "worldbook_content", "insertOriginalText", "convertToJpegStorage", "randomYushe", "randomVibeGroup", "enablePregen", "zidongdianji", "zidongdianji2", "novelai_profile_id", "comfyui_profile_id", "runninghub_profile_id", "runninghub_workerid", "runninghub_worker", "runninghub_workflowId", "runninghub_img2vid_workerid", "runninghub_img2vid_worker", "runninghub_img2vid_workflowId", "runninghub_ref2vid_workerid", "runninghub_ref2vid_worker", "runninghub_ref2vid_workflowId", "runninghub_size", "runninghub_width", "runninghub_height", "runninghub_steps", "runninghub_seed", "runninghub_cfg", "runninghub_apiKey", "runninghub_instance_type", "runninghub_retain_seconds", "runninghub_model", "runninghub_sampler_name", "runninghub_vae", "runninghub_scheduler", "runninghub_clip_name", "runninghub_val_duration", "runninghub_val_steps", "runninghub_val_megapixels", "runninghub_val_seed", "runninghub_val_default_img", "runninghub_val_default_aud"];
   $("#InformationExtracted, #InformationExtracted_range").on("input", (event) => {
     const value = $(event.target).val();
     $("#InformationExtracted").val(value);

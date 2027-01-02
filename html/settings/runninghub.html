@@ -1,4 +1,4 @@
-<!-- 2026-12-29 sanjusss <8220722+sanjusss@users.noreply.github.com> 修改 Anima 本地解码和种子说明，调整工作流与常用参数的顺序。 -->
+<!-- 2026-12-31 sanjusss <8220722+sanjusss@users.noreply.github.com> 梳理 RunningHub 配置档案、工作流快捷绑定（Anima / MiniMax-H3）与参数状态展示。 -->
 <div id="ch-tab-runninghub">
     <!-- 配置档案 -->
     <div class="st-chatu8-settings-section">
@@ -19,9 +19,9 @@
                         <div class="st-chatu8-preset-box-group">
                             <span class="st-chatu8-preset-box-group-label">档案管理</span>
                             <div class="st-chatu8-preset-box-grid">
-                                <button type="button" class="st-chatu8-preset-box-item" id="runninghub_profile_load" title="读取"><i class="fa-solid fa-folder-open"></i><span>读取</span></button>
                                 <button type="button" class="st-chatu8-preset-box-item" id="runninghub_profile_new" title="新建"><i class="fa-solid fa-plus"></i><span>新建</span></button>
                                 <button type="button" class="st-chatu8-preset-box-item" id="runninghub_profile_save" title="保存当前"><i class="fa-solid fa-save"></i><span>保存当前</span></button>
+                                <button type="button" class="st-chatu8-preset-box-item" id="runninghub_profile_rename" title="重命名"><i class="fa-solid fa-pen"></i><span>重命名</span></button>
                             </div>
                         </div>
                         <div class="st-chatu8-preset-box-group">
@@ -42,6 +42,8 @@
                 </div>
             </div>
         </div>
+        <div id="runninghub_active_summary" class="ch-rh-summary" aria-live="polite"></div>
+        <span class="st-chatu8-setting-hint">切换配置档案会自动保存切换前的修改，并同步切换工作流、工作流 ID、生成参数、质量预设与固定提示词。</span>
     </div>
 
     <!-- 工作流管理 -->
@@ -88,10 +90,18 @@
             </div>
         </div>
         <div class="st-chatu8-field">
-            <label for="runninghub_workflowId">工作流 ID</label>
+            <label for="runninghub_workflowId">工作流 ID（随工作流预设绑定）</label>
             <div class="st-chatu8-input-group">
                 <input type="text" id="runninghub_workflowId" class="st-chatu8-text-input" placeholder="输入该工作流预设对应的 RunningHub Workflow ID">
             </div>
+        </div>
+        <div class="st-chatu8-field-col ch-rh-quick-wrap">
+            <label for="runninghub_latent_preset">快捷绑定 LATENT 模型（自动建档并配好参数）</label>
+            <div class="ch-rh-quick-row">
+                <button type="button" id="runninghub_latent_preset" class="st-chatu8-btn">配置 Anima LATENT</button>
+                <button type="button" id="runninghub_h3_latent_preset" class="st-chatu8-btn">配置 MiniMax-H3 LATENT</button>
+            </div>
+            <span class="st-chatu8-setting-hint">分别填入对应工作流 ID，会自动创建「Anima LATENT」/「MiniMax-H3 LATENT」配置档案并隔离质量预设与固定提示词；之后只需切换顶部「当前配置」。</span>
         </div>
         <details class="ch-disclosure ch-workflow-source">
             <summary>编辑工作流模板</summary>
@@ -105,7 +115,7 @@
         </div>
         </details>
     </div>
-    <details class="st-chatu8-settings-section ch-disclosure">
+    <details class="st-chatu8-settings-section ch-disclosure" open>
         <summary><i class="fa-solid fa-sliders"></i>生成参数</summary>
         <div class="st-chatu8-grid">
             <div class="st-chatu8-field">
@@ -118,15 +128,16 @@
                     <option value="1024x1024" selected>1024x1024 (1:1, SDXL)</option>
                     <option value="1216x832">1216x832 (19:13, 超高清)</option>
                     <option value="832x1216">832x1216 (13:19, 超高清)</option>
+                    <option value="custom">自定义尺寸</option>
                 </select>
             </div>
             <div class="st-chatu8-field">
                 <label for="runninghub_width">宽度</label>
-                <input type="number" id="runninghub_width" class="st-chatu8-text-input" value="1024">
+                <input type="number" id="runninghub_width" class="st-chatu8-text-input" min="64" value="1024">
             </div>
             <div class="st-chatu8-field">
                 <label for="runninghub_height">高度</label>
-                <input type="number" id="runninghub_height" class="st-chatu8-text-input" value="1024">
+                <input type="number" id="runninghub_height" class="st-chatu8-text-input" min="64" value="1024">
             </div>
             <div class="st-chatu8-field">
                 <label for="runninghub_steps">生成步数</label>
@@ -141,8 +152,9 @@
                 <input type="number" id="runninghub_cfg" class="st-chatu8-text-input" value="7" step="0.5">
             </div>
         </div>
+        <span id="runninghub_gen_hint" class="st-chatu8-setting-hint ch-rh-gen-hint"></span>
     </details>
-    <details class="st-chatu8-settings-section ch-disclosure">
+    <details id="runninghub_api_section" class="st-chatu8-settings-section ch-disclosure">
         <summary><i class="fa-solid fa-key"></i>RunningHub API 设置</summary>
         <div class="st-chatu8-field-col">
             <div class="st-chatu8-rh-header-row">
@@ -177,63 +189,7 @@
         </div>
     </details>
     <details class="st-chatu8-settings-section ch-disclosure">
-        <summary><i class="fa-solid fa-microchip"></i>Anima · LATENT 本地解码</summary>
-        <div class="st-chatu8-field-col">
-            <label for="runninghub_latent_mode">解码模式</label>
-            <select id="runninghub_latent_mode" class="st-chatu8-select">
-                <option value="auto">自动（iPhone 和 iPad 省电）</option>
-                <option value="eco">省电 · 适合连续生图</option>
-                <option value="quality">画质优先 · 原版 TAEW2.1</option>
-            </select>
-            <span class="st-chatu8-setting-hint">省电模式保留输出尺寸，细节可能较柔和。连续解码时会短暂间隔。切到后台可继续解码，实际进度取决于系统调度。</span>
-            <button type="button" id="runninghub_latent_preset" class="st-chatu8-btn">添加 Anima LATENT 预设</button>
-            <label for="runninghub_latent_file">选择 .latent 测试（不调用 RunningHub）</label>
-            <input type="file" id="runninghub_latent_file" accept=".latent" class="st-chatu8-text-input">
-            <span id="runninghub_latent_status" role="status" class="st-chatu8-setting-hint"></span>
-            <button type="button" id="runninghub_latent_clear" class="st-chatu8-btn" style="display: none">取消测试</button>
-            <img id="runninghub_latent_preview" alt="本地 LATENT 解码预览" hidden style="max-width: 100%; max-height: 45vh; object-fit: contain;">
-        </div>
-    </details>
-    <details class="st-chatu8-settings-section ch-disclosure">
-        <summary><i class="fa-solid fa-layer-group"></i>模型与采样器</summary>
-        <div class="st-chatu8-field">
-            <label for="runninghub_model">模型文件 (%MODEL_NAME%)</label>
-            <div class="st-chatu8-profile-controls">
-                <select id="runninghub_model" class="st-chatu8-select"></select>
-                <button class="st-chatu8-icon-btn" id="edit_runninghub_model_options" title="编辑下拉选项"><i class="fa-solid fa-pen-to-square"></i></button>
-            </div>
-        </div>
-        <div class="st-chatu8-field">
-            <label for="runninghub_sampler_name">采样方法 (%sampler_name%)</label>
-            <div class="st-chatu8-profile-controls">
-                <select id="runninghub_sampler_name" class="st-chatu8-select"></select>
-                <button class="st-chatu8-icon-btn" id="edit_runninghub_sampler_name_options" title="编辑下拉选项"><i class="fa-solid fa-pen-to-square"></i></button>
-            </div>
-        </div>
-        <div class="st-chatu8-field">
-            <label for="runninghub_vae">VAE (%vae%)</label>
-            <div class="st-chatu8-profile-controls">
-                <select id="runninghub_vae" class="st-chatu8-select"></select>
-                <button class="st-chatu8-icon-btn" id="edit_runninghub_vae_options" title="编辑下拉选项"><i class="fa-solid fa-pen-to-square"></i></button>
-            </div>
-        </div>
-        <div class="st-chatu8-field">
-            <label for="runninghub_scheduler">调度器 / Scheduler (%scheduler%)</label>
-            <div class="st-chatu8-profile-controls">
-                <select id="runninghub_scheduler" class="st-chatu8-select"></select>
-                <button class="st-chatu8-icon-btn" id="edit_runninghub_scheduler_options" title="编辑下拉选项"><i class="fa-solid fa-pen-to-square"></i></button>
-            </div>
-        </div>
-        <div class="st-chatu8-field">
-            <label for="runninghub_clip_name">CLIP (%clip%)</label>
-            <div class="st-chatu8-profile-controls">
-                <select id="runninghub_clip_name" class="st-chatu8-select"></select>
-                <button class="st-chatu8-icon-btn" id="edit_runninghub_clip_name_options" title="编辑下拉选项"><i class="fa-solid fa-pen-to-square"></i></button>
-            </div>
-        </div>
-    </details>
-    <details class="st-chatu8-settings-section ch-disclosure">
-        <summary><i class="fa-solid fa-star"></i>质量预设</summary>
+        <summary class="ch-has-meta"><i class="fa-solid fa-star"></i>质量预设 <span id="runninghub_quality_badge" class="ch-summary-meta"></span></summary>
         <div class="st-chatu8-field">
             <label for="AQT_runninghub">正面质量预设</label>
             <select id="AQT_runninghub" class="st-chatu8-select">
@@ -410,4 +366,55 @@
             </div>
         </div>
     </div>
+
+    <details class="st-chatu8-settings-section ch-disclosure">
+        <summary><i class="fa-solid fa-layer-group"></i>模型与采样器（仅自定义占位符生效）</summary>
+        <span class="st-chatu8-setting-hint" style="display: block; margin-bottom: 10px;">仅当工作流模板中使用了 <code>%MODEL_NAME%</code>、<code>%sampler_name%</code> 等占位符时生效；内置 Anima / MiniMax-H3 LATENT 模板无需填写此处。</span>
+        <div class="st-chatu8-field">
+            <label for="runninghub_model">模型文件 (%MODEL_NAME%)</label>
+            <div class="st-chatu8-profile-controls">
+                <select id="runninghub_model" class="st-chatu8-select"></select>
+                <button class="st-chatu8-icon-btn" id="edit_runninghub_model_options" title="编辑下拉选项"><i class="fa-solid fa-pen-to-square"></i></button>
+            </div>
+        </div>
+        <div class="st-chatu8-field">
+            <label for="runninghub_sampler_name">采样方法 (%sampler_name%)</label>
+            <div class="st-chatu8-profile-controls">
+                <select id="runninghub_sampler_name" class="st-chatu8-select"></select>
+                <button class="st-chatu8-icon-btn" id="edit_runninghub_sampler_name_options" title="编辑下拉选项"><i class="fa-solid fa-pen-to-square"></i></button>
+            </div>
+        </div>
+        <div class="st-chatu8-field">
+            <label for="runninghub_vae">VAE (%vae%)</label>
+            <div class="st-chatu8-profile-controls">
+                <select id="runninghub_vae" class="st-chatu8-select"></select>
+                <button class="st-chatu8-icon-btn" id="edit_runninghub_vae_options" title="编辑下拉选项"><i class="fa-solid fa-pen-to-square"></i></button>
+            </div>
+        </div>
+        <div class="st-chatu8-field">
+            <label for="runninghub_scheduler">调度器 / Scheduler (%scheduler%)</label>
+            <div class="st-chatu8-profile-controls">
+                <select id="runninghub_scheduler" class="st-chatu8-select"></select>
+                <button class="st-chatu8-icon-btn" id="edit_runninghub_scheduler_options" title="编辑下拉选项"><i class="fa-solid fa-pen-to-square"></i></button>
+            </div>
+        </div>
+        <div class="st-chatu8-field">
+            <label for="runninghub_clip_name">CLIP (%clip%)</label>
+            <div class="st-chatu8-profile-controls">
+                <select id="runninghub_clip_name" class="st-chatu8-select"></select>
+                <button class="st-chatu8-icon-btn" id="edit_runninghub_clip_name_options" title="编辑下拉选项"><i class="fa-solid fa-pen-to-square"></i></button>
+            </div>
+        </div>
+    </details>
+    <details class="st-chatu8-settings-section ch-disclosure">
+        <summary><i class="fa-solid fa-microchip"></i>LATENT 本地解码测试（Anima / MiniMax-H3）</summary>
+        <div class="st-chatu8-field-col">
+            <span class="st-chatu8-setting-hint">统一使用轻量省电解码器，自动识别 Anima（16 通道）与 MiniMax-H3（24 通道）的 .latent 文件。MiniMax-H3 会自动将目标输出尺寸按 2 倍提交到云端画布（如目标 1024×1024 → 云端 2048×2048），本机 8× 解码直接输出目标尺寸。连续解码时会短暂间隔，切到后台可继续解码。</span>
+            <label for="runninghub_latent_file">选择 .latent 测试（不调用 RunningHub）</label>
+            <input type="file" id="runninghub_latent_file" accept=".latent" class="st-chatu8-text-input">
+            <span id="runninghub_latent_status" role="status" class="st-chatu8-setting-hint"></span>
+            <button type="button" id="runninghub_latent_clear" class="st-chatu8-btn" style="display: none">取消测试</button>
+            <img id="runninghub_latent_preview" alt="本地 LATENT 解码预览" hidden style="max-width: 100%; max-height: 45vh; object-fit: contain;">
+        </div>
+    </details>
 </div>

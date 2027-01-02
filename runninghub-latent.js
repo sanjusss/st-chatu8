@@ -1,8 +1,12 @@
-// sanjusss <8220722+sanjusss@users.noreply.github.com>, 2026-12-29
-// RunningHub Anima LATENT output, mobile decoding and redraw checks. Aladdin Free Public License v9.
+// sanjusss <8220722+sanjusss@users.noreply.github.com>, 2026-12-31
+// RunningHub Anima & MiniMax-H3 LATENT output, mobile decoding and redraw checks. Aladdin Free Public License v9.
 
 const maxSize = 16 * 1024 * 1024;
 const burstGap = 2000;
+const latentSpecs = {
+  16: { label: "Anima", model: "anima-mobile.onnx" },
+  24: { label: "MiniMax-H3", model: "h3-mobile.onnx" }
+};
 let nextStart = 0;
 let lastSeed;
 let lastInput;
@@ -50,25 +54,39 @@ function recordedSeed(prompt, nodeId) {
   }
 }
 
-async function inputFingerprint({ width, height, samples }) {
+async function inputFingerprint({ width, height, channels, samples }) {
   // Compare tensor bytes only. Timestamps and prompts can change between jobs.
   try {
     const digest = await globalThis.crypto.subtle.digest("SHA-256", samples);
     const hex = Array.from(new Uint8Array(digest, 0, 8), n => n.toString(16).padStart(2, "0")).join("");
-    return `${width}x${height}-${hex}`;
+    return `${channels}ch-${width}x${height}-${hex}`;
   } catch {
     // Diagnostics are optional on WebViews without Web Crypto.
     return null;
   }
 }
 
-export function latentMode(choice, ios) {
-  if (choice === "eco" || choice === "quality") return choice;
-  return ios ? "eco" : "quality";
+export function latentNodeIds(workflow) {
+  return Object.keys(workflow || {}).filter(id => workflow[id]?.class_type === "SaveLatent" && !workflow[id].mode);
 }
 
-export function latentNodeIds(workflow) {
-  return Object.keys(workflow).filter(id => workflow[id]?.class_type === "SaveLatent" && !workflow[id].mode);
+// MiniMax-H3-Image uses 16x spatial downsampling while our mobile decoder
+// renders 8x directly, so a SaveLatent H3 workflow samples at 2x canvas
+// (e.g. 1024x1024 requested -> 2048x2048 4MP cloud canvas -> 1024x1024 output),
+// snapped to multiples of 32 as required by MiniMaxH3ImageConditioning.
+export function latentCanvasSize(workflow, width, height) {
+  const parseDim = v => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : 1024;
+  };
+  const reqW = parseDim(width);
+  const reqH = parseDim(height);
+  const hasH3 = Object.values(workflow || {}).some(
+    node => node?.class_type === "MiniMaxH3ImageConditioning" && !node.mode
+  );
+  if (!hasH3 || !latentNodeIds(workflow).length) return { width: reqW, height: reqH, scaled: false };
+  const snap = n => Math.min(4096, Math.max(32, Math.round((n * 2) / 32) * 32));
+  return { width: snap(reqW), height: snap(reqH), scaled: true };
 }
 
 function declaresLatent(item) {
@@ -104,15 +122,18 @@ export function parseLatent(buffer, seedNodeId) {
   const header = readHeader(buffer);
   if (!header || buffer.byteLength > maxSize) throw new Error("需要有效的 ComfyUI .latent 文件（最大 16 MiB）");
   const { shape, dtype, data_offsets: range } = header.tensor;
-  if (!Array.isArray(shape) || shape[0] !== 1 || shape[1] !== 16 ||
+  const spec = Array.isArray(shape) && Number.isInteger(shape[1]) && Object.hasOwn(latentSpecs, shape[1])
+    ? latentSpecs[shape[1]] : null;
+  if (!Array.isArray(shape) || shape[0] !== 1 || !spec ||
       !(shape.length === 4 || (shape.length === 5 && shape[2] === 1))) {
-    throw new Error("仅支持 Anima 的单张 16 通道 LATENT，不支持视频或多图批次");
+    throw new Error("仅支持 Anima（16 通道）或 MiniMax-H3（24 通道）的单张 LATENT，不支持视频或多图批次");
   }
+  const channels = shape[1];
   const [height, width] = shape.slice(-2);
   if (![height, width].every(n => Number.isInteger(n) && n > 0 && n <= 256)) {
     throw new Error("LATENT 尺寸超限，输出每边最多 2048 像素");
   }
-  const length = 16 * width * height;
+  const length = channels * width * height;
   const bytes = dtype === "F32" ? 4 : 2;
   if (!["F32", "F16", "BF16"].includes(dtype) || !Array.isArray(range) || range.length !== 2 ||
       !range.every(Number.isSafeInteger) || range[0] < 0 || range[1] - range[0] !== length * bytes ||
@@ -138,14 +159,17 @@ export function parseLatent(buffer, seedNodeId) {
     }
     if (!Number.isFinite(samples[i])) throw new Error("LATENT 中含非有限数值");
   }
-  return { width, height, samples, seed: recordedSeed(header.prompt, seedNodeId) };
+  return {
+    width, height, channels, label: spec.label, modelName: spec.model,
+    samples, seed: recordedSeed(header.prompt, seedNodeId)
+  };
 }
 
 export function checkLatentDecoder() {
   // A minimal v128.const module tests WASM SIMD without loading any model assets.
   const simd = [0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,22,1,20,0,253,12,...Array(16).fill(0),11];
   if (!globalThis.WebAssembly?.validate(new Uint8Array(simd))) {
-    throw new Error("Anima 解码需要 WebAssembly SIMD，请更新系统 WebView");
+    throw new Error("LATENT 本地解码需要 WebAssembly SIMD，请更新系统 WebView");
   }
 }
 
@@ -203,23 +227,22 @@ async function render(data, progress, signal) {
   return onPage();
 }
 
-async function decode(buffer, signal, progress, { mode, jpeg, seedNodeId, onInput }) {
+async function decode(buffer, signal, progress, { jpeg, seedNodeId, onInput }) {
   if (signal?.aborted) throw signal.reason;
   checkLatentDecoder();
   const data = parseLatent(buffer, seedNodeId);
-  data.eco = mode === "eco";
-  // Give the device a short break before another eco job, even in the background.
+  // Give the device a short break before another low-power job, even in the background.
   const gap = nextStart - performance.now();
-  if (data.eco && gap > 0) await new Promise(resolve => setTimeout(resolve, gap));
+  if (gap > 0) await new Promise(resolve => setTimeout(resolve, gap));
   if (signal?.aborted) throw signal.reason;
   [data.wasm, data.model] = await Promise.all([
     asset("vendor/ort-wasm-simd-threaded.wasm", signal),
-    asset(data.eco ? "anima-mobile.onnx" : "taew2_1.onnx", signal)
+    asset(data.modelName, signal)
   ]);
   // The worker takes ownership of the buffer, so hash it before rendering.
   const fingerprint = onInput && await inputFingerprint(data);
   if (signal?.aborted) throw signal.reason;
-  const pixels = await render(data, progress, signal);
+  const pixels = await render(data, (done, count) => progress(done, count, data.label), signal);
   nextStart = performance.now() + burstGap;
   if (signal?.aborted) throw signal.reason;
   const canvas = document.createElement("canvas");
@@ -231,7 +254,7 @@ async function decode(buffer, signal, progress, { mode, jpeg, seedNodeId, onInpu
     const image = await new Promise(resolve => canvas.toBlob(resolve, jpeg ? "image/jpeg" : "image/png", 0.98));
     if (!image) throw new Error("无法导出解码图片");
     if (onInput && !signal?.aborted) {
-      onInput(fingerprint, !!fingerprint && fingerprint === lastInput, data.seed);
+      onInput(fingerprint, !!fingerprint && fingerprint === lastInput, data.seed, data.label);
       lastInput = fingerprint;
     }
     return image;
@@ -255,16 +278,7 @@ export function decodeLatent(buffer, signal, progress = () => {}, options = {}) 
   });
 }
 
-export function bindLatentTest(settings, ios, saveSettings) {
-  const mode = document.getElementById("runninghub_latent_mode");
-  if (mode) {
-    mode.value = settings.runninghub_latent_mode || "auto";
-    mode.options[0].textContent = ios ? "自动（本机省电）" : "自动（本机画质优先）";
-    mode.onchange = () => {
-      settings.runninghub_latent_mode = mode.value;
-      saveSettings();
-    };
-  }
+export function bindLatentTest() {
   const input = document.getElementById("runninghub_latent_file");
   const status = document.getElementById("runninghub_latent_status");
   const preview = document.getElementById("runninghub_latent_preview");
@@ -281,7 +295,6 @@ export function bindLatentTest(settings, ios, saveSettings) {
   input.onchange = async () => {
     const file = input.files[0];
     if (!file) return;
-    const selected = latentMode(settings.runninghub_latent_mode, ios);
     const start = performance.now();
     input.disabled = true;
     controller = new AbortController();
@@ -290,12 +303,14 @@ export function bindLatentTest(settings, ios, saveSettings) {
     clear.textContent = "取消测试";
     preview.hidden = true;
     preview.removeAttribute("src");
-    status.textContent = selected === "eco" ? "省电模式 · 等待解码…" : "正在加载本地解码器…";
+    status.textContent = "省电模式 · 等待解码…";
+    let decodedLabel = "LATENT";
     try {
       if (file.size > maxSize) throw new Error("文件超过 16 MiB");
-      const png = await decodeLatent(await file.arrayBuffer(), signal, (done, count) => {
-        status.textContent = `正在解码… ${done} / ${count}`;
-      }, { mode: selected });
+      const png = await decodeLatent(await file.arrayBuffer(), signal, (done, count, label) => {
+        if (label) decodedLabel = label;
+        status.textContent = `${decodedLabel} · 省电解码… ${done} / ${count}`;
+      });
       const url = URL.createObjectURL(png);
       try {
         preview.src = url;
@@ -304,7 +319,7 @@ export function bindLatentTest(settings, ios, saveSettings) {
         preview.hidden = false;
         clear.textContent = "清除预览";
         const elapsed = ((performance.now() - start) / 1000).toFixed(1);
-        status.textContent = `解码成功 · ${preview.naturalWidth} × ${preview.naturalHeight} · ${elapsed} 秒`;
+        status.textContent = `解码成功 · ${decodedLabel} · ${preview.naturalWidth} × ${preview.naturalHeight} · ${elapsed} 秒`;
       } finally {
         URL.revokeObjectURL(url);
       }

@@ -1,9 +1,9 @@
 # SillyTavern 文生图 (st-chatu8)
 
 **作者:** 从前跟你一样
-**版本:** 4.0.2 （sanjusss 分支）
+**版本:** 4.1.0 （sanjusss 分支）
 
-> 2026-12-31 由 sanjusss <8220722+sanjusss@users.noreply.github.com> 修改。重构设置面板，新增按会话保存的角色管理、设置搜索及 RunningHub Anima LATENT 本地解码，修复 RunningHub 质量预设界面回填与 IndexedDB 尾队列元数据覆写，并增强 RunningHub 轮询/下载自动重试与后台切回恢复。沿用 [Aladdin Free Public License v9](LICENSE)。
+> 2027-01-02 由 sanjusss <8220722+sanjusss@users.noreply.github.com> 修改。重构设置面板，新增按会话保存的角色管理、设置搜索及 RunningHub Anima / MiniMax-H3 LATENT 省电本地解码与多模型配置切换，修复 RunningHub 质量预设界面回填与 IndexedDB 尾队列元数据覆写，并增强 RunningHub 轮询/下载自动重试与后台切回恢复。沿用 [Aladdin Free Public License v9](LICENSE)。
 
 这是适用于 SillyTavern 和 TauriTavern 的第三方文生图插件。可选择 Stable Diffusion、NovelAI、ComfyUI、RunningHub 或 Banana / Grok。
 
@@ -50,15 +50,15 @@
 
 ## 查找设置
 
-手机底部的「生图」会打开当前渠道，「日志」显示任务列表和插件日志。点顶部放大镜可直接查找「种子」「解码模式」等设置。全局设置的导入、导出与重置位于「主要设置 → 备份与重置」。导出文件可能包含 API 密钥，请妥善保管。
+手机底部的「生图」会打开当前渠道，「日志」显示任务列表和插件日志。点顶部放大镜可直接查找「种子」「本地解码」等设置。全局设置的导入、导出与重置位于「主要设置 → 备份与重置」。导出文件可能包含 API 密钥，请妥善保管。
 
-## 在 TauriTavern 使用 Anima LATENT
+## 在 TauriTavern 使用 Anima / MiniMax-H3 LATENT
 
-在 TauriTavern 扩展管理中用上面的 Git 地址安装，重新加载后，在「主要设置」将生图渠道设为 RunningHub。点「配置」，展开「Anima · LATENT 本地解码」，点击「添加 Anima LATENT 预设」，填入已保存的 SaveLatent 工作流 ID。可先用本地 .latent 文件测试，无需 API Key。
+在 TauriTavern 扩展管理中用上面的 Git 地址安装，重新加载后，在「主要设置」将生图渠道设为 RunningHub。点「配置」进入 RunningHub 页，在「工作流」区点击「配置 Anima LATENT」或「配置 MiniMax-H3 LATENT」，填入已保存的 SaveLatent 工作流 ID，插件会自动创建独立配置档案并配好对应参数与提示词隔离；之后直接切换顶部「当前配置」即可一键在双模型间切换（切换时自动保存修改）。底部「LATENT 本地解码测试」可先用本地 .latent 文件离线预览，无需 API Key。
 
 在 RunningHub 的「生成参数」里将种子设为 `-1`，手动重画时每次都会提交新的随机种子。如画面重复，可在「日志」中核对提交种子、文件种子和 LATENT 指纹。
 
-「自动」在 iPhone 和 iPad 上使用省电模式，其余设备使用画质优先。两种模式均允许后台解码，iOS 挂起应用时进度会暂停。解码模型和 WebAssembly 运行库随插件提供，无需启动其他服务。[工作流下载、配置与限制](latent/README.md)
+统一使用轻量省电解码器，按 `.latent` 通道数自动选择 Anima（16 通道）或 MiniMax-H3（24 通道），并自动将 MiniMax-H3 的目标尺寸按 2 倍画布提交云端（如目标 `1024×1024` → 云端 `2048×2048` 4 MP，本机 8× 解码输出 `1024×1024`）。允许后台解码，iOS 挂起应用时进度会暂停。解码模型和 WebAssembly 运行库随插件提供，无需启动其他服务。[工作流下载、配置与限制](latent/README.md)
 
 ## 📖 使用方法
 

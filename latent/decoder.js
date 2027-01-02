@@ -1,5 +1,5 @@
-// sanjusss <8220722+sanjusss@users.noreply.github.com>, 2026-12-29
-// Tiled Anima decoding and per-tile pacing. Aladdin Free Public License v9.
+// sanjusss <8220722+sanjusss@users.noreply.github.com>, 2026-12-31
+// Tiled low-power Anima (16ch) & MiniMax-H3 (24ch) 8x decoding. Aladdin Free Public License v9.
 import * as ort from "./vendor/ort.js";
 
 // WebViews do not generally provide cross-origin isolation or SharedArrayBuffer.
@@ -8,23 +8,23 @@ ort.env.wasm.proxy = false;
 
 const tile = 32;
 const scale = 8;
+const halo = 5;
 
-function runTile(session, { samples, width, height }, left, top, right, bottom) {
+function runTile(session, { samples, width, height, channels = 16 }, left, top, right, bottom) {
   const w = right - left;
   const h = bottom - top;
-  const input = new Float32Array(16 * w * h);
-  for (let c = 0; c < 16; c++) {
+  const input = new Float32Array(channels * w * h);
+  for (let c = 0; c < channels; c++) {
     for (let row = 0; row < h; row++) {
       const start = (c * height + top + row) * width + left;
       input.set(samples.subarray(start, start + w), (c * h + row) * w);
     }
   }
-  return session.run({ latent: new ort.Tensor("float32", input, [1, 16, h, w]) });
+  return session.run({ latent: new ort.Tensor("float32", input, [1, channels, h, w]) });
 }
 
 export async function renderLatent(data, progress, signal) {
   const { width, height } = data;
-  const halo = data.eco ? 5 : 8;
   ort.env.wasm.wasmBinary = data.wasm;
   const session = await ort.InferenceSession.create(data.model, {
     executionProviders: ["wasm"], enableMemPattern: false
@@ -56,8 +56,8 @@ export async function renderLatent(data, progress, signal) {
         rgb.dispose();
         progress(++done, count);
         // Pace the worker itself so the next tile never needs a foreground UI callback.
-        if (done < count && (data.eco || typeof document !== "undefined")) {
-          const rest = data.eco ? Math.min(1000, performance.now() - start) : 0;
+        if (done < count) {
+          const rest = Math.min(1000, performance.now() - start);
           await new Promise(resolve => setTimeout(resolve, rest));
         }
       }
